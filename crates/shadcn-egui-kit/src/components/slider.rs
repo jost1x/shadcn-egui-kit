@@ -88,6 +88,7 @@ impl Widget for Slider<'_> {
 
             if ui.is_rect_visible(response.rect) {
                 let rect = response.rect;
+                let enabled = response.enabled();
                 let ratio = if span == 0.0 {
                     0.0
                 } else {
@@ -103,19 +104,35 @@ impl Widget for Slider<'_> {
                 );
                 let track = Rect::from_center_size(rect.center(), vec2(rect.width(), TRACK_HEIGHT));
                 let painter = ui.painter();
-                painter.rect_filled(track, 2, t.muted);
+                let progress_end = if enabled {
+                    center.x
+                } else {
+                    let thumb_edge = THUMB_RADIUS - 0.5;
+                    let left_of_thumb =
+                        Rect::from_min_max(track.min, pos2(center.x - thumb_edge, track.bottom()));
+                    let right_of_thumb =
+                        Rect::from_min_max(pos2(center.x + thumb_edge, track.top()), track.max);
+                    painter
+                        .with_clip_rect(left_of_thumb)
+                        .rect_filled(track, 2, t.muted);
+                    painter
+                        .with_clip_rect(right_of_thumb)
+                        .rect_filled(track, 2, t.muted);
+                    center.x - thumb_edge
+                };
+                if enabled {
+                    painter.rect_filled(track, 2, t.muted);
+                }
                 painter
                     .with_clip_rect(Rect::from_min_max(
                         track.min,
-                        pos2(center.x, track.bottom()),
+                        pos2(progress_end, track.bottom()),
                     ))
                     .rect_filled(track, 2, t.primary);
                 let thumb_hovered = response
                     .hover_pos()
                     .is_some_and(|pos| pos.distance(center) <= THUMB_RADIUS + 8.0);
-                if response.enabled()
-                    && (thumb_hovered || response.dragged() || response.has_focus())
-                {
+                if enabled && (thumb_hovered || response.dragged() || response.has_focus()) {
                     painter.circle_filled(center, THUMB_RADIUS + 3.0, t.ring.gamma_multiply(0.5));
                 }
                 painter.circle(
