@@ -1,0 +1,16 @@
+[package]
+name = "shadcn-egui-kit"
+description = "Nova-inspired components and themes for egui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+egui.workspace = true
+
+[dev-dependencies]
+egui_kittest.workspace = true
+
+[features]
+snapshots = ["egui_kittest/snapshot", "egui_kittest/wgpu"]
