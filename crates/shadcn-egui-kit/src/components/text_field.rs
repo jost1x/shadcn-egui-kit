@@ -1,4 +1,4 @@
-use egui::{Response, RichText, Stroke, Ui, Widget, vec2};
+use egui::{Align2, Response, RichText, Stroke, Ui, Widget, vec2};
 
 use crate::Theme;
 
@@ -50,7 +50,7 @@ impl<const M: bool> Widget for TextField<'_, M> {
             let edit = if M {
                 egui::TextEdit::multiline(self.text).desired_rows(3)
             } else {
-                egui::TextEdit::singleline(self.text)
+                egui::TextEdit::singleline(self.text).align(Align2::LEFT_CENTER)
             };
             let r = ui
                 .add(edit.hint_text(self.placeholder).min_size(vec2(0.0, 30.0)))
