@@ -6,6 +6,8 @@ pub enum Icon {
     Check,
     X,
     ChevronDown,
+    CircleAlert,
+    CircleCheck,
 }
 
 impl Icon {
@@ -27,6 +29,16 @@ impl Icon {
             Self::ChevronDown => {
                 line(point(-4.0, -2.0), point(0.0, 2.0));
                 line(point(0.0, 2.0), point(4.0, -2.0));
+            }
+            Self::CircleAlert => {
+                ui.painter().circle_stroke(center, 6.5, stroke);
+                line(point(0.0, -3.5), point(0.0, 0.5));
+                ui.painter().circle_filled(point(0.0, 3.5), 0.9, color);
+            }
+            Self::CircleCheck => {
+                ui.painter().circle_stroke(center, 6.5, stroke);
+                line(point(-3.25, 0.0), point(-1.0, 2.25));
+                line(point(-1.0, 2.25), point(3.5, -2.5));
             }
         }
     }
