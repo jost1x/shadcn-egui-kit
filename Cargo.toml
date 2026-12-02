@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/shadcn-egui-kit"]
+members = ["crates/shadcn-egui-kit", "apps/gallery"]
 resolver = "3"
 
 [workspace.package]
@@ -10,4 +10,5 @@ publish = false
 
 [workspace.dependencies]
 egui = "0.38"
+eframe = "0.38"
 egui_kittest = "0.38"

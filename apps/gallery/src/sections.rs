@@ -1,0 +1,161 @@
+use eframe::egui::{self, Ui};
+use shadcn_egui_kit::{
+    Alert, Badge, Button, Card, Checkbox, Dialog, Icon, Input, Label, RadioGroup, Select, Size,
+    Slider, Switch, Tabs, Textarea, Theme, Tooltip, Variant,
+};
+
+use super::Gallery;
+
+const VARIANTS: &[(&str, Variant)] = &[
+    ("Default", Variant::Default),
+    ("Secondary", Variant::Secondary),
+    ("Destructive", Variant::Destructive),
+    ("Outline", Variant::Outline),
+    ("Ghost", Variant::Ghost),
+    ("Link", Variant::Link),
+];
+
+impl Gallery {
+    pub(super) fn overview(&mut self, ui: &mut Ui) {
+        Card::new("Preview")
+            .description("A compact settings screen built with the kit.")
+            .show(ui, |ui| {
+                ui.set_min_width(ui.available_width());
+                Tabs::new(&mut self.tab, &["Profile", "Notifications"]).show(ui);
+                ui.add_space(8.0);
+                if self.tab == 0 {
+                    ui.add(Input::new("Display name", &mut self.name).placeholder("Ada Lovelace"));
+                    ui.add(
+                        Textarea::new("Bio", &mut self.notes).placeholder("Tell us about yourself"),
+                    );
+                } else {
+                    ui.add(Switch::new(
+                        "Desktop notifications",
+                        &mut self.notifications,
+                    ));
+                    ui.add(Checkbox::new("Weekly summary", &mut self.subscribed));
+                }
+                if ui.add(Button::new("Save changes")).clicked() {
+                    self.clicks += 1;
+                }
+                if self.clicks > 0 {
+                    ui.add(Badge::new("Saved").variant(Variant::Secondary));
+                }
+            });
+        ui.add_space(12.0);
+        Card::new("Chart palette").show(ui, |ui| {
+            let ctx = ui.ctx();
+            let theme = Theme::current(ctx);
+            let tokens = if ctx.theme() == egui::Theme::Dark {
+                theme.dark
+            } else {
+                theme.light
+            };
+            ui.horizontal_wrapped(|ui| {
+                for (index, color) in tokens.chart_colors().into_iter().enumerate() {
+                    ui.vertical(|ui| {
+                        let (rect, _) =
+                            ui.allocate_exact_size(egui::vec2(44.0, 25.0), egui::Sense::hover());
+                        ui.painter().rect_filled(rect, 4, color);
+                        ui.label(format!("{}", index + 1));
+                    });
+                }
+            });
+        });
+    }
+
+    pub(super) fn actions(&mut self, ui: &mut Ui) {
+        Card::new("Button").show(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                for &(name, variant) in VARIANTS {
+                    if ui.add(Button::new(name).variant(variant)).clicked() {
+                        self.clicks += 1;
+                    }
+                }
+            });
+            ui.horizontal_wrapped(|ui| {
+                ui.add(Button::new("Small").size(Size::Small));
+                ui.add(Button::new("Large").size(Size::Large));
+                ui.add(Button::icon("Confirm", Icon::Check));
+                ui.add_enabled(false, Button::new("Disabled"));
+            });
+            ui.label(format!("Variant activations: {}", self.clicks));
+        });
+    }
+
+    pub(super) fn forms(&mut self, ui: &mut Ui) {
+        Card::new("Text fields").show(ui, |ui| {
+            ui.add(Label::new("Editable fields"));
+            ui.add(Input::new("Name", &mut self.name).placeholder("Your name"));
+            ui.add(Textarea::new("Notes", &mut self.notes).placeholder("Add a note"));
+            let missing = self.invalid.is_empty();
+            ui.add(Input::new("Required field", &mut self.invalid).invalid(missing));
+        });
+        ui.add_space(12.0);
+        Card::new("Selection controls").show(ui, |ui| {
+            ui.add(Checkbox::new("Weekly summary", &mut self.subscribed));
+            ui.add(Switch::new(
+                "Desktop notifications",
+                &mut self.notifications,
+            ));
+            RadioGroup::new("Density", &mut self.density, &["Comfortable", "Compact"]).show(ui);
+            ui.add(Select::new(
+                "Color",
+                &mut self.color,
+                &["Blue", "Green", "Violet"],
+            ));
+            ui.add(Slider::new("Volume", &mut self.amount, 0.0..=100.0));
+            ui.label(format!("{:.0}%", self.amount));
+        });
+    }
+
+    pub(super) fn feedback(&self, ui: &mut Ui) {
+        Card::new("Badge").show(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                for &(name, variant) in VARIANTS {
+                    ui.add(Badge::new(name).variant(variant));
+                }
+            });
+        });
+        ui.add_space(12.0);
+        ui.add(Alert::new(
+            "Settings saved",
+            "Your preferences will be used the next time you open the gallery.",
+        ));
+        ui.add(
+            Alert::new(
+                "Connection failed",
+                "Check your network connection and try again.",
+            )
+            .destructive(true),
+        );
+    }
+
+    pub(super) fn overlays(&mut self, ui: &mut Ui) {
+        Card::new("Dialog and tooltip").show(ui, |ui| {
+            let anchor = ui.add(Button::new("Open dialog"));
+            Tooltip::show(&anchor, |ui| {
+                ui.label("Preview a modal with dismiss and confirm actions")
+            });
+            if anchor.clicked() {
+                self.dialog_open = true;
+            }
+            Dialog::new(ui.scope_id().with("preview-dialog"), "Confirm changes")
+                .description("Apply the current settings to your profile?")
+                .return_focus_to(anchor.id)
+                .show(ui.ctx(), &mut self.dialog_open, |ui| {
+                    ui.horizontal(|ui| {
+                        if ui
+                            .add(Button::new("Cancel").variant(Variant::Outline))
+                            .clicked()
+                        {
+                            ui.close();
+                        }
+                        if ui.add(Button::new("Confirm")).clicked() {
+                            ui.close();
+                        }
+                    });
+                });
+        });
+    }
+}
