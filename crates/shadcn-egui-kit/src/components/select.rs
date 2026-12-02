@@ -6,7 +6,7 @@ use super::{Icon, Label, appearance::focus};
 
 /// Single-choice dropdown. Empty option lists produce a disabled control.
 pub struct Select<'a> {
-    label: &'a str,
+    label: Option<&'a str>,
     value: &'a mut usize,
     options: &'a [&'a str],
 }
@@ -14,7 +14,15 @@ pub struct Select<'a> {
 impl<'a> Select<'a> {
     pub fn new(label: &'a str, value: &'a mut usize, options: &'a [&'a str]) -> Self {
         Self {
-            label,
+            label: Some(label),
+            ..Self::unlabelled(value, options)
+        }
+    }
+
+    /// Use with a `FormField` or link the response to another accessible label.
+    pub fn unlabelled(value: &'a mut usize, options: &'a [&'a str]) -> Self {
+        Self {
+            label: None,
             value,
             options,
         }
@@ -24,15 +32,23 @@ impl Widget for Select<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let theme = Theme::current(ui.ctx());
         let t = theme.tokens(ui.ctx());
-        let label = ui.add(Label::new(self.label));
+        let label = self.label.map(|label| ui.add(Label::new(label)));
+        let id_salt = label.as_ref().map_or_else(
+            || {
+                let id = ui.next_auto_id();
+                ui.skip_ahead_auto_ids(1);
+                id
+            },
+            |label| label.id,
+        );
         let selected = self.options.get(*self.value).copied().unwrap_or("Select…");
         let mut changed = false;
         let mut picked = false;
         let mut r = ui
             .add_enabled_ui(!self.options.is_empty(), |ui| {
-                let trigger = ui.make_persistent_id(label.id);
+                let trigger = ui.make_persistent_id(id_salt);
                 let was_open = egui::ComboBox::is_open(ui.ctx(), trigger);
-                egui::ComboBox::from_id_salt(label.id)
+                egui::ComboBox::from_id_salt(id_salt)
                     .selected_text(selected)
                     .icon(|ui, rect, visuals, _| {
                         Icon::ChevronDown.paint(ui, rect.center(), visuals.fg_stroke.color)
@@ -78,8 +94,10 @@ impl Widget for Select<'_> {
                     })
                     .response
             })
-            .inner
-            .labelled_by(label.id);
+            .inner;
+        if let Some(label) = label {
+            r = r.labelled_by(label.id);
+        }
         if changed {
             r.mark_changed();
         }

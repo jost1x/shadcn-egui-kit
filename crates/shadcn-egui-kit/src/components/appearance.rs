@@ -42,6 +42,18 @@ pub(super) fn destructive_fill(t: &ThemeTokens, dark_mode: bool, interacting: bo
     t.destructive.gamma_multiply(opacity)
 }
 
+pub(super) fn invalid_border(ui: &mut Ui, color: Color32) {
+    let widgets = &mut ui.visuals_mut().widgets;
+    for state in [
+        &mut widgets.inactive,
+        &mut widgets.hovered,
+        &mut widgets.active,
+        &mut widgets.open,
+    ] {
+        state.bg_stroke = Stroke::new(1.0, color);
+    }
+}
+
 pub(super) fn role_colors(
     v: Variant,
     t: &ThemeTokens,
