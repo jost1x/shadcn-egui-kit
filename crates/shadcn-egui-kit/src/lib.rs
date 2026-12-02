@@ -2,6 +2,7 @@
 
 pub use egui;
 mod components;
+pub mod layout;
 mod palette;
 mod theme;
 pub use components::*;

@@ -1,6 +1,8 @@
 use eframe::egui::{self, ThemePreference, Ui};
 use serde::{Deserialize, Serialize};
-use shadcn_egui_kit::{BaseColor, Button, ColorTheme, Select, Slider, Theme, Variant};
+use shadcn_egui_kit::{
+    BaseColor, Button, ColorTheme, Select, Slider, Theme, Variant, layout::Flex,
+};
 
 const STORAGE_KEY: &str = "shadcn-egui-kit.gallery.theme.v1";
 const MODES: &[&str] = &["System", "Light", "Dark"];
@@ -88,28 +90,32 @@ impl Preferences {
         let old = self.clone();
         let bases: Vec<_> = BaseColor::ALL.iter().map(|v| v.name()).collect();
         let colors: Vec<_> = ColorTheme::ALL.iter().map(|v| v.name()).collect();
-        ui.horizontal_wrapped(|ui| {
-            ui.vertical(|ui| ui.add(Select::new("Mode", &mut self.mode, MODES)));
-            palette_select(ui, "Base", &mut self.base, &bases);
-            palette_select(ui, "Accent", &mut self.accent, &colors);
-            palette_select(ui, "Chart", &mut self.chart, &colors);
-            ui.vertical(|ui| {
-                let mut radius = f32::from(self.radius);
+        Flex::row()
+            .gap(12.0)
+            .wrap(true)
+            .align_cross(egui::Align::Min)
+            .show(ui, |ui| {
+                ui.vertical(|ui| ui.add(Select::new("Mode", &mut self.mode, MODES)));
+                palette_select(ui, "Base", &mut self.base, &bases);
+                palette_select(ui, "Accent", &mut self.accent, &colors);
+                palette_select(ui, "Chart", &mut self.chart, &colors);
+                ui.vertical(|ui| {
+                    let mut radius = f32::from(self.radius);
+                    if ui
+                        .add(Slider::new("Radius", &mut radius, 0.0..=24.0).step_by(1.0))
+                        .changed()
+                    {
+                        self.radius = radius.round() as u8;
+                    }
+                    ui.label(format!("{} pt", self.radius));
+                });
                 if ui
-                    .add(Slider::new("Radius", &mut radius, 0.0..=24.0).step_by(1.0))
-                    .changed()
+                    .add(Button::new("Reset theme").variant(Variant::Ghost))
+                    .clicked()
                 {
-                    self.radius = radius.round() as u8;
+                    *self = Self::default();
                 }
-                ui.label(format!("{} pt", self.radius));
             });
-            if ui
-                .add(Button::new("Reset theme").variant(Variant::Ghost))
-                .clicked()
-            {
-                *self = Self::default();
-            }
-        });
         if *self != old {
             self.apply(ui.ctx());
             ui.ctx().request_discard("theme updated");

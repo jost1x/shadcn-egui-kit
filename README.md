@@ -67,6 +67,8 @@ Usa `Textarea::unlabelled` o `Select::unlabelled` cuando `FormField` proporcione
 
 ## Dónde hacer cambios
 
+Para organizar widgets, usa `layout::Flex::row()` o `Flex::column()`. Por ejemplo, `Flex::row().gap(12.0).wrap(true).show(ui, |ui| { /* widgets */ })` deja 12 puntos entre controles y los pasa a la siguiente fila cuando falta espacio. `align_cross` y `align_main` alinean cada control dentro del espacio que egui le asigna.
+
 - [Componentes](crates/shadcn-egui-kit/src/components): cada control tiene su módulo. Input y Textarea comparten `text_field.rs`, Checkbox y Switch comparten `boolean_control.rs`, y RadioGroup y Tabs comparten `choices.rs`.
 - [Temas](crates/shadcn-egui-kit/src/theme): `mod.rs` aplica el tema, `tokens.rs` define los colores editables, `presets.rs` enumera las paletas disponibles y `color.rs` convierte los colores.
 - [Paletas](crates/shadcn-egui-kit/src/palette): cada color tiene su propio archivo con los valores de claro y oscuro.
