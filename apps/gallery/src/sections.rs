@@ -1,7 +1,7 @@
 use eframe::egui::{self, Ui};
 use shadcn_egui_kit::{
     Alert, Badge, Button, Card, Checkbox, Dialog, FormField, Icon, Input, RadioGroup, Select, Size,
-    Slider, Switch, Tabs, Textarea, Theme, Tooltip, Variant,
+    Slider, Switch, Tabs, Textarea, Theme, Tooltip, TooltipSide, Variant,
 };
 
 use super::Gallery;
@@ -130,6 +130,11 @@ impl Gallery {
                     .step_by(1.0),
             );
             ui.label(format!("{:.0}%", self.amount));
+            let mut disabled_amount = 50.0;
+            ui.add_enabled(
+                false,
+                Slider::new("Disabled volume", &mut disabled_amount, 0.0..=100.0).width(320.0),
+            );
         });
     }
 
@@ -151,21 +156,36 @@ impl Gallery {
             });
         });
         ui.add_space(12.0);
-        ui.add(Alert::new(
-            "Settings saved",
-            "Your preferences will be used the next time you open the gallery.",
-        ));
         ui.add(
             Alert::new(
-                "Connection failed",
-                "Check your network connection and try again.",
+                "Settings saved",
+                "Your preferences will be used the next time you open the gallery.",
             )
-            .destructive(true),
+            .icon(Icon::CircleCheck),
+        );
+        ui.add(
+            Alert::new(
+                "Payment failed",
+                "Your payment could not be processed. Please check your payment method and try again.",
+            )
+            .destructive(true)
+            .icon(Icon::CircleAlert),
         );
     }
 
     pub(super) fn overlays(&mut self, ui: &mut Ui) {
         Card::new("Dialog and tooltip").show(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                for (label, side) in [
+                    ("Left", TooltipSide::Left),
+                    ("Top", TooltipSide::Top),
+                    ("Bottom", TooltipSide::Bottom),
+                    ("Right", TooltipSide::Right),
+                ] {
+                    let anchor = ui.add(Button::new(label).variant(Variant::Outline));
+                    Tooltip::show_at(&anchor, side, |ui| ui.label("Add to library"));
+                }
+            });
             let anchor = ui.add(Button::new("Open dialog"));
             Tooltip::show(&anchor, |ui| ui.label("Open the profile editor"));
             if anchor.clicked() {
