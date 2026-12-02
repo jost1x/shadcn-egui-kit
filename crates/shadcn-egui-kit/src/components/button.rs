@@ -5,7 +5,7 @@ use crate::theme::typography::{BODY_SIZE, medium_font};
 
 use super::{
     Icon, Variant,
-    appearance::{focus, role_colors},
+    appearance::{destructive_fill, focus, role_colors},
 };
 
 /// Button dimensions in logical points.
@@ -61,7 +61,8 @@ impl<'a> Button<'a> {
     ) -> Response {
         let theme = Theme::current(ui.ctx());
         let t = theme.tokens(ui.ctx());
-        let (mut fill, mut fg, border) = role_colors(self.variant, t);
+        let dark_mode = ui.visuals().dark_mode;
+        let (mut fill, mut fg, border) = role_colors(self.variant, t, dark_mode);
         let height = match self.size {
             Size::Small => 28.0,
             Size::Default | Size::Icon => 32.0,
@@ -86,6 +87,8 @@ impl<'a> Button<'a> {
             if matches!(self.variant, Variant::Ghost | Variant::Outline) {
                 fill = t.accent;
                 fg = t.accent_foreground;
+            } else if self.variant == Variant::Destructive {
+                fill = destructive_fill(t, dark_mode, true);
             } else if self.variant != Variant::Link {
                 let strength = if r.is_pointer_button_down_on() {
                     0.18

@@ -112,9 +112,18 @@ impl Gallery {
     pub(super) fn feedback(&self, ui: &mut Ui) {
         Card::new("Badge").show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
-                for &(name, variant) in VARIANTS {
+                for (name, variant) in [
+                    ("Badge", Variant::Default),
+                    ("Secondary", Variant::Secondary),
+                    ("Destructive", Variant::Destructive),
+                    ("Outline", Variant::Outline),
+                ] {
                     ui.add(Badge::new(name).variant(variant));
                 }
+            });
+            ui.horizontal_wrapped(|ui| {
+                ui.add(Badge::new("Ghost").variant(Variant::Ghost));
+                ui.add(Badge::new("Link").variant(Variant::Link));
             });
         });
         ui.add_space(12.0);

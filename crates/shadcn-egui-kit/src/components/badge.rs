@@ -1,6 +1,7 @@
-use egui::{Response, RichText, Stroke, Ui, Widget};
+use egui::{Color32, Response, Sense, Stroke, StrokeKind, Ui, Widget, WidgetInfo, vec2};
 
 use crate::Theme;
+use crate::theme::typography::medium_font;
 
 use super::{Variant, appearance::role_colors};
 
@@ -25,15 +26,26 @@ impl<'a> Badge<'a> {
 impl Widget for Badge<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let theme = Theme::current(ui.ctx());
-        let (fill, fg, border) = role_colors(self.variant, theme.tokens(ui.ctx()));
-        egui::Frame::NONE
-            .fill(fill)
-            .stroke(Stroke::new(1.0, border))
-            .corner_radius(12)
-            .inner_margin(egui::Margin::symmetric(8, 2))
-            .show(ui, |ui| {
-                ui.label(RichText::new(self.text).color(fg).size(12.0))
-            })
-            .inner
+        let (mut fill, fg, border) =
+            role_colors(self.variant, theme.tokens(ui.ctx()), ui.visuals().dark_mode);
+        if self.variant == Variant::Outline {
+            fill = Color32::TRANSPARENT;
+        }
+        let galley = ui
+            .painter()
+            .layout_no_wrap(self.text.to_owned(), medium_font(ui, 12.0), fg);
+        // 8 points of padding and a 1-point border on each side.
+        let (rect, response) =
+            ui.allocate_exact_size(vec2(galley.size().x + 18.0, 20.0), Sense::hover());
+        response.widget_info(|| {
+            WidgetInfo::labeled(egui::accesskit::Role::Label, response.enabled(), self.text)
+        });
+        if ui.is_rect_visible(rect) {
+            ui.painter()
+                .rect(rect, 10, fill, Stroke::new(1.0, border), StrokeKind::Inside);
+            ui.painter()
+                .galley(rect.center() - galley.size() / 2.0, galley, fg);
+        }
+        response
     }
 }

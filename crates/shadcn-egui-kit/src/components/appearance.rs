@@ -33,13 +33,26 @@ pub(super) fn focus(ui: &Ui, r: &Response, t: &ThemeTokens, radius: egui::Corner
     }
 }
 
-pub(super) fn role_colors(v: Variant, t: &ThemeTokens) -> (Color32, Color32, Color32) {
+pub(super) fn destructive_fill(t: &ThemeTokens, dark_mode: bool, interacting: bool) -> Color32 {
+    let opacity = match (dark_mode, interacting) {
+        (false, false) => 0.10,
+        (true, true) => 0.30,
+        _ => 0.20,
+    };
+    t.destructive.gamma_multiply(opacity)
+}
+
+pub(super) fn role_colors(
+    v: Variant,
+    t: &ThemeTokens,
+    dark_mode: bool,
+) -> (Color32, Color32, Color32) {
     match v {
         Variant::Default => (t.primary, t.primary_foreground, Color32::TRANSPARENT),
         Variant::Secondary => (t.secondary, t.secondary_foreground, Color32::TRANSPARENT),
         Variant::Destructive => (
+            destructive_fill(t, dark_mode, false),
             t.destructive,
-            t.destructive_foreground,
             Color32::TRANSPARENT,
         ),
         Variant::Outline => (t.background, t.foreground, t.border),
@@ -53,4 +66,23 @@ pub(super) fn surface(theme: &Theme, fill: Color32, border: Color32) -> egui::Fr
         .stroke(Stroke::new(1.0, border))
         .corner_radius(theme.radius())
         .inner_margin(16)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn destructive_uses_tinted_surfaces_in_both_modes() {
+        let theme = Theme::default();
+        for (tokens, dark, resting_alpha, interaction_alpha) in
+            [(&theme.light, false, 26, 51), (&theme.dark, true, 51, 77)]
+        {
+            let (fill, foreground, border) = role_colors(Variant::Destructive, tokens, dark);
+            assert_eq!(fill.a(), resting_alpha);
+            assert_eq!(foreground, tokens.destructive);
+            assert_eq!(border, Color32::TRANSPARENT);
+            assert_eq!(destructive_fill(tokens, dark, true).a(), interaction_alpha);
+        }
+    }
 }
