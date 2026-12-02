@@ -15,7 +15,7 @@ struct Gallery {
     tab: usize,
     name: String,
     notes: String,
-    invalid: String,
+    email: String,
     subscribed: bool,
     notifications: bool,
     density: usize,

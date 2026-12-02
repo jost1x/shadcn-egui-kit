@@ -10,7 +10,7 @@ Requiere Rust 1.95 o posterior, una sesión Wayland o X11 y un controlador compa
 cargo run --locked -p gallery
 ```
 
-El catálogo incluye Button, Input, Textarea, Label, Card, Badge, Alert, Checkbox, RadioGroup, Switch, Select, Slider, Tabs, Dialog y Tooltip. Los selectores de la cabecera permiten cambiar la apariencia y el radio en vivo.
+El catálogo incluye Button, Input, Textarea, Label, Card, Badge, Alert, Checkbox, RadioGroup, Switch, Select, Slider, Tabs, Dialog y Tooltip. La sección **Forms** muestra los estados normal, inválido y deshabilitado de `FormField`. Los selectores de la cabecera permiten cambiar la apariencia y el radio en vivo.
 
 ## Uso en otro proyecto
 
@@ -45,6 +45,25 @@ fn controls(ui: &mut egui::Ui, saved: &mut bool) {
 Aplica el tema al crear el contexto, antes de construir la interfaz. Si cambia la configuración, reaplica el tema antes del próximo pase de UI. Mantén el modo y la paleta como estado de tu aplicación. En modo sistema la alternativa es oscuro si Linux no informa una preferencia.
 
 Los colores se resuelven por base, tema y paleta de gráficos. Como acento, `Neutral` conserva los colores de la base elegida. `Theme::default()` selecciona Nova Neutral con radio de 10 puntos lógicos. La compatibilidad con shadcn v4 cubre tokens y paletas. Puedes sobrescribir los campos de `Theme::light` y `Theme::dark` antes de llamar a `apply`. Comprueba el contraste de los pares que personalices.
+
+## Campos de formulario
+
+`FormField` está disponible en `main`. Asocia una etiqueta y mensajes de ayuda o error con el control. La aplicación decide cuándo hay un error y qué texto mostrar. El campo se puede deshabilitar con `.enabled(false)`.
+
+```rust
+use shadcn_egui_kit::{FormField, Input, egui};
+
+fn email_field(ui: &mut egui::Ui, email: &mut String, error: Option<&str>) {
+    FormField::new("Correo")
+        .description("Usaremos este correo para enviarte las novedades.")
+        .error(error)
+        .show(ui, |ui| {
+            ui.add(Input::unlabelled(email).placeholder("nombre@example.com"))
+        });
+}
+```
+
+Usa `Textarea::unlabelled` o `Select::unlabelled` cuando `FormField` proporcione la etiqueta. Las variantes `new` de cada control incluyen una etiqueta propia.
 
 ## Dónde hacer cambios
 

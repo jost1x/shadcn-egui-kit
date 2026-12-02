@@ -1,6 +1,6 @@
 use eframe::egui::{self, Ui};
 use shadcn_egui_kit::{
-    Alert, Badge, Button, Card, Checkbox, Dialog, Icon, Input, Label, RadioGroup, Select, Size,
+    Alert, Badge, Button, Card, Checkbox, Dialog, FormField, Icon, Input, RadioGroup, Select, Size,
     Slider, Switch, Tabs, Textarea, Theme, Tooltip, Variant,
 };
 
@@ -84,12 +84,32 @@ impl Gallery {
     }
 
     pub(super) fn forms(&mut self, ui: &mut Ui) {
-        Card::new("Text fields").show(ui, |ui| {
-            ui.add(Label::new("Editable fields"));
-            ui.add(Input::new("Name", &mut self.name).placeholder("Your name"));
-            ui.add(Textarea::new("Notes", &mut self.notes).placeholder("Add a note"));
-            let missing = self.invalid.is_empty();
-            ui.add(Input::new("Required field", &mut self.invalid).invalid(missing));
+        Card::new("Profile form").show(ui, |ui| {
+            FormField::new("Name")
+                .description("Shown on your profile.")
+                .show(ui, |ui| {
+                    ui.add(Input::unlabelled(&mut self.name).placeholder("Your name"))
+                });
+            let email_valid = self.email.split_once('@').is_some_and(|(name, host)| {
+                !name.is_empty() && host.contains('.') && !host.contains('@')
+            });
+            FormField::new("Email")
+                .error((!email_valid).then_some("Enter a valid email address."))
+                .show(ui, |ui| {
+                    ui.add(Input::unlabelled(&mut self.email).placeholder("name@example.com"))
+                });
+            FormField::new("Notes")
+                .description("Add details that help others understand your profile.")
+                .show(ui, |ui| {
+                    ui.add(Textarea::unlabelled(&mut self.notes).placeholder("Add a note"))
+                });
+            FormField::new("Account plan")
+                .description("This setting is managed by your administrator.")
+                .enabled(false)
+                .show(ui, |ui| {
+                    let mut plan = 0;
+                    ui.add(Select::unlabelled(&mut plan, &["Personal"]))
+                });
         });
         ui.add_space(12.0);
         Card::new("Selection controls").show(ui, |ui| {
