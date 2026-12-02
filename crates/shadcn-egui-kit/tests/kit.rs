@@ -128,9 +128,12 @@ fn opening_select_does_not_scroll_to_the_selected_option() {
     let labels: Vec<_> = (0..30).map(|index| format!("Option {index:02}")).collect();
     let options: Vec<_> = labels.iter().map(String::as_str).collect();
     let mut selected = options.len() - 1;
-    let mut harness = Harness::builder().with_size([320.0, 600.0]).build_ui(|ui| {
-        ui.add(Select::new("Palette", &mut selected, &options));
-    });
+    let mut harness = Harness::builder()
+        .with_size([320.0, 600.0])
+        .with_context_setup(|ctx| Theme::default().apply(ctx, ThemePreference::Light))
+        .build_ui(|ui| {
+            ui.add(Select::new("Palette", &mut selected, &options));
+        });
     let trigger = harness.get_by_label("Palette");
     let trigger_bottom = trigger.rect().bottom();
     trigger.click();
@@ -176,10 +179,12 @@ fn modal_dismisses_and_restores_focus() {
 
 #[test]
 fn tooltip_appears_on_keyboard_focus() {
-    let mut h = Harness::new_ui(|ui| {
-        let anchor = ui.add(Button::new("Details"));
-        Tooltip::show(&anchor, |ui| ui.label("More information"));
-    });
+    let mut h = Harness::builder()
+        .with_context_setup(|ctx| Theme::default().apply(ctx, ThemePreference::Light))
+        .build_ui(|ui| {
+            let anchor = ui.add(Button::new("Details"));
+            Tooltip::show(&anchor, |ui| ui.label("More information"));
+        });
     assert!(h.query_by_label("More information").is_none());
     h.get_by_label("Details").focus();
     h.run();
