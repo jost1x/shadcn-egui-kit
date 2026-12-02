@@ -28,4 +28,4 @@ pub use label::Label;
 pub use select::Select;
 pub use slider::Slider;
 pub use text_field::{Input, TextField, Textarea};
-pub use tooltip::Tooltip;
+pub use tooltip::{Tooltip, TooltipSide};
