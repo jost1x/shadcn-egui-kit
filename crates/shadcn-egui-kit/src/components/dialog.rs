@@ -1,6 +1,7 @@
-use egui::{Context, Id, RichText, Ui};
+use egui::{Align, Color32, Context, Id, Layout, RichText, Ui};
 
 use crate::Theme;
+use crate::theme::typography::{BODY_SIZE, TITLE_SIZE, medium_font};
 
 use super::{Button, Icon, appearance::surface};
 
@@ -36,12 +37,30 @@ impl<'a> Dialog<'a> {
         open: &mut bool,
         body: impl FnOnce(&mut Ui) -> R,
     ) -> Option<R> {
+        self.show_inner(ctx, open, body, None::<fn(&mut Ui)>)
+    }
+
+    /// Shows a dialog with a separate, right-aligned action footer.
+    /// Add the primary action first so it appears at the right edge.
+    pub fn show_with_footer<R>(
+        self,
+        ctx: &Context,
+        open: &mut bool,
+        body: impl FnOnce(&mut Ui) -> R,
+        footer: impl FnOnce(&mut Ui),
+    ) -> Option<R> {
+        self.show_inner(ctx, open, body, Some(footer))
+    }
+
+    fn show_inner<R>(
+        self,
+        ctx: &Context,
+        open: &mut bool,
+        body: impl FnOnce(&mut Ui) -> R,
+        footer: Option<impl FnOnce(&mut Ui)>,
+    ) -> Option<R> {
         let state_id = self.id.with("open");
-        let was_open = ctx.data_mut(|data| {
-            let previous = data.get_temp::<bool>(state_id).unwrap_or(false);
-            data.insert_temp(state_id, *open);
-            previous
-        });
+        let was_open = ctx.data(|data| data.get_temp::<bool>(state_id).unwrap_or(false));
         let restore_focus = || {
             if let Some(trigger) = self.trigger {
                 ctx.memory_mut(|memory| memory.request_focus(trigger));
@@ -49,35 +68,104 @@ impl<'a> Dialog<'a> {
         };
         if !*open {
             if was_open {
+                ctx.data_mut(|data| data.insert_temp(state_id, false));
                 restore_focus();
             }
             return None;
         }
         let theme = Theme::current(ctx);
         let t = theme.tokens(ctx);
+        let viewport = ctx.content_rect();
+        let width = (viewport.width() - 32.0).clamp(1.0, 384.0);
+        let body_height =
+            (viewport.height() - if footer.is_some() { 170.0 } else { 110.0 }).max(32.0);
+        let backdrop_alpha = if ctx.theme() == egui::Theme::Light {
+            30
+        } else {
+            128
+        };
         let modal = egui::Modal::new(self.id)
-            .frame(surface(&theme, t.popover, t.border))
-            .backdrop_color(t.foreground.gamma_multiply(0.28))
+            .frame(surface(&theme, t.popover, t.border).inner_margin(0))
+            .backdrop_color(Color32::from_black_alpha(backdrop_alpha))
             .show(ctx, |ui| {
-                ui.set_max_width((ui.ctx().content_rect().width() - 48.0).clamp(100.0, 430.0));
+                ui.set_width(width);
                 ui.visuals_mut().override_text_color = Some(t.popover_foreground);
-                ui.horizontal(|ui| {
-                    ui.heading(self.title);
-                    let close = ui.add(Button::icon("Close dialog", Icon::X));
-                    if !was_open {
-                        close.request_focus();
-                    }
-                    if close.clicked() {
-                        ui.close();
-                    }
-                });
-                if let Some(description) = self.description {
-                    ui.label(RichText::new(description).color(t.muted_foreground));
+                ui.spacing_mut().item_spacing.y = 0.0;
+                let opening = !was_open && !ui.is_sizing_pass();
+                if opening {
+                    ctx.data_mut(|data| data.insert_temp(state_id, true));
                 }
-                egui::ScrollArea::vertical()
-                    .max_height((ui.ctx().content_rect().height() - 120.0).max(60.0))
-                    .show(ui, body)
-                    .inner
+                let content = egui::Frame::NONE
+                    .inner_margin(16)
+                    .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = 8.0;
+                        ui.allocate_ui_with_layout(
+                            egui::vec2(ui.available_width(), 32.0),
+                            Layout::right_to_left(Align::Center),
+                            |ui| {
+                                let close = ui.add(Button::icon("Close dialog", Icon::X));
+                                if opening {
+                                    close.request_focus();
+                                }
+                                if close.clicked() {
+                                    ui.close();
+                                }
+                                ui.allocate_ui_with_layout(
+                                    egui::vec2(ui.available_width(), 32.0),
+                                    Layout::left_to_right(Align::Center),
+                                    |ui| {
+                                        ui.add(
+                                            egui::Label::new(
+                                                RichText::new(self.title)
+                                                    .font(medium_font(ui, TITLE_SIZE)),
+                                            )
+                                            .wrap(),
+                                        );
+                                    },
+                                );
+                            },
+                        );
+                        if let Some(description) = self.description {
+                            ui.label(
+                                RichText::new(description)
+                                    .size(BODY_SIZE)
+                                    .color(t.muted_foreground),
+                            );
+                        }
+                        egui::ScrollArea::vertical()
+                            .max_height(body_height)
+                            .show(ui, body)
+                            .inner
+                    })
+                    .inner;
+                if let Some(footer) = footer {
+                    ui.scope(|ui| {
+                        ui.visuals_mut().widgets.noninteractive.bg_stroke.color = t.border;
+                        ui.add(egui::Separator::default().spacing(1.0));
+                        let fill = egui::lerp(
+                            egui::Rgba::from(t.popover)..=egui::Rgba::from(t.muted),
+                            0.55,
+                        );
+                        let radius = theme.radius();
+                        egui::Frame::NONE
+                            .fill(fill.into())
+                            .corner_radius(egui::CornerRadius {
+                                nw: 0,
+                                ne: 0,
+                                sw: radius.sw,
+                                se: radius.se,
+                            })
+                            .inner_margin(16)
+                            .show(ui, |ui| {
+                                ui.allocate_ui_with_layout(
+                                    egui::vec2(ui.available_width(), 32.0),
+                                    Layout::right_to_left(Align::Center).with_main_wrap(true),
+                                    footer,
+                                )
+                            });
+                    });
+                }
+                content
             });
         ctx.accesskit_node_builder(modal.response.id, |node| {
             node.set_role(egui::accesskit::Role::Dialog);

@@ -143,28 +143,44 @@ impl Gallery {
     pub(super) fn overlays(&mut self, ui: &mut Ui) {
         Card::new("Dialog and tooltip").show(ui, |ui| {
             let anchor = ui.add(Button::new("Open dialog"));
-            Tooltip::show(&anchor, |ui| {
-                ui.label("Preview a modal with dismiss and confirm actions")
-            });
+            Tooltip::show(&anchor, |ui| ui.label("Open the profile editor"));
             if anchor.clicked() {
+                self.profile_draft = self.profile.clone();
                 self.dialog_open = true;
+                self.focus_profile_name = true;
             }
-            Dialog::new(ui.scope_id().with("preview-dialog"), "Confirm changes")
-                .description("Apply the current settings to your profile?")
+            let mut save = false;
+            Dialog::new(ui.scope_id().with("preview-dialog"), "Edit profile")
+                .description("Make changes to your profile here. Click save when you're done.")
                 .return_focus_to(anchor.id)
-                .show(ui.ctx(), &mut self.dialog_open, |ui| {
-                    ui.horizontal(|ui| {
+                .show_with_footer(
+                    ui.ctx(),
+                    &mut self.dialog_open,
+                    |ui| {
+                        ui.spacing_mut().text_edit_width = ui.available_width();
+                        let name = ui.add(Input::new("Name", &mut self.profile_draft.name));
+                        if self.focus_profile_name && !ui.is_sizing_pass() {
+                            name.request_focus();
+                            self.focus_profile_name = false;
+                        }
+                        ui.add(Input::new("Username", &mut self.profile_draft.username));
+                    },
+                    |ui| {
+                        if ui.add(Button::new("Save changes")).clicked() {
+                            save = true;
+                            ui.close();
+                        }
                         if ui
                             .add(Button::new("Cancel").variant(Variant::Outline))
                             .clicked()
                         {
                             ui.close();
                         }
-                        if ui.add(Button::new("Confirm")).clicked() {
-                            ui.close();
-                        }
-                    });
-                });
+                    },
+                );
+            if save {
+                self.profile = self.profile_draft.clone();
+            }
         });
     }
 }

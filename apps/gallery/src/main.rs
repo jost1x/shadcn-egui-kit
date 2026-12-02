@@ -23,6 +23,24 @@ struct Gallery {
     amount: f32,
     clicks: u32,
     dialog_open: bool,
+    focus_profile_name: bool,
+    profile: Profile,
+    profile_draft: Profile,
+}
+
+#[derive(Clone)]
+struct Profile {
+    name: String,
+    username: String,
+}
+
+impl Default for Profile {
+    fn default() -> Self {
+        Self {
+            name: "Pedro Duarte".into(),
+            username: "@peduarte".into(),
+        }
+    }
 }
 
 impl Gallery {
