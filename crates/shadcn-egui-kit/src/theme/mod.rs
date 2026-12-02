@@ -1,10 +1,11 @@
-use egui::{Context, CornerRadius, FontData, FontFamily, Id, Stroke, ThemePreference, Visuals};
+use egui::{Context, CornerRadius, FontId, Id, Stroke, TextStyle, ThemePreference, Visuals};
 
 use crate::palette::{Colors, PALETTES};
 
 mod color;
 mod presets;
 mod tokens;
+pub(crate) mod typography;
 
 pub use presets::{BaseColor, ColorTheme};
 pub use tokens::ThemeTokens;
@@ -90,14 +91,7 @@ impl Theme {
                 first
             });
             if install {
-                ctx.add_font(egui::epaint::text::FontInsert::new(
-                    "Geist",
-                    FontData::from_static(include_bytes!("../../assets/Geist-Regular.ttf")),
-                    vec![egui::epaint::text::InsertFontFamily {
-                        family: FontFamily::Proportional,
-                        priority: egui::epaint::text::FontPriority::Highest,
-                    }],
-                ));
+                typography::install(ctx);
             }
             for (mode, tokens) in [
                 (egui::Theme::Light, &self.light),
@@ -105,6 +99,9 @@ impl Theme {
             ] {
                 let mut style = mode.default_style();
                 style.visuals = self.visuals(mode, tokens);
+                style
+                    .text_styles
+                    .insert(TextStyle::Body, FontId::proportional(typography::BODY_SIZE));
                 style.spacing.interact_size.y = 32.0;
                 style.spacing.button_padding = egui::vec2(10.0, 4.0);
                 style.spacing.item_spacing = egui::vec2(8.0, 8.0);

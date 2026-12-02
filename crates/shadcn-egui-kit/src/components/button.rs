@@ -1,6 +1,7 @@
-use egui::{Color32, FontId, Response, Sense, Stroke, StrokeKind, Ui, Widget, WidgetInfo, vec2};
+use egui::{Color32, Response, Sense, Stroke, StrokeKind, Ui, Widget, WidgetInfo, vec2};
 
 use crate::Theme;
+use crate::theme::typography::{BODY_SIZE, medium_font};
 
 use super::{
     Icon, Variant,
@@ -69,7 +70,7 @@ impl<'a> Button<'a> {
         let galley = self.icon.is_none().then(|| {
             ui.painter().layout_no_wrap(
                 self.label.to_owned(),
-                FontId::proportional(14.0),
+                medium_font(ui, BODY_SIZE),
                 Color32::PLACEHOLDER,
             )
         });

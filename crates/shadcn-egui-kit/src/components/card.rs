@@ -1,6 +1,7 @@
 use egui::{RichText, Ui};
 
 use crate::Theme;
+use crate::theme::typography::{TITLE_SIZE, medium_font};
 
 use super::appearance::surface;
 
@@ -26,7 +27,7 @@ impl<'a> Card<'a> {
         let t = theme.tokens(ui.ctx());
         surface(&theme, t.card, t.border).show(ui, |ui| {
             ui.visuals_mut().override_text_color = Some(t.card_foreground);
-            ui.heading(self.title);
+            ui.heading(RichText::new(self.title).font(medium_font(ui, TITLE_SIZE)));
             if let Some(description) = self.description {
                 ui.label(RichText::new(description).color(t.muted_foreground));
             }
