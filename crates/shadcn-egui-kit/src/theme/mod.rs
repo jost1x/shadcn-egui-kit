@@ -4,10 +4,12 @@ use crate::palette::{Colors, PALETTES};
 
 mod color;
 mod presets;
+mod radius;
 mod tokens;
 pub(crate) mod typography;
 
 pub use presets::{BaseColor, ColorTheme};
+pub use radius::RadiusPreset;
 pub use tokens::ThemeTokens;
 
 fn colors(name: &str, dark: bool) -> Colors {
@@ -46,7 +48,7 @@ impl Theme {
         Self {
             light: resolve(false),
             dark: resolve(true),
-            radius: 10,
+            radius: RadiusPreset::Default.points(),
         }
     }
 
@@ -61,6 +63,11 @@ impl Theme {
     pub fn with_radius(mut self, radius: u8) -> Self {
         self.radius = radius;
         self
+    }
+
+    /// Selects one of the named corner-radius presets.
+    pub fn with_radius_preset(self, preset: RadiusPreset) -> Self {
+        self.with_radius(preset.points())
     }
 
     /// Returns the currently installed theme, or Nova Neutral.

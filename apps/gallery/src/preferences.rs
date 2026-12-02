@@ -1,7 +1,7 @@
 use eframe::egui::{self, ThemePreference, Ui};
 use serde::{Deserialize, Serialize};
 use shadcn_egui_kit::{
-    BaseColor, Button, ColorTheme, Select, Slider, Theme, Variant, layout::Flex,
+    BaseColor, Button, ColorTheme, RadiusPreset, Select, Theme, Variant, layout::Flex,
 };
 
 const STORAGE_KEY: &str = "shadcn-egui-kit.gallery.theme.v1";
@@ -14,6 +14,8 @@ pub(super) struct Preferences {
     base: String,
     accent: String,
     chart: String,
+    radius_preset: Option<String>,
+    #[serde(skip_serializing)]
     radius: u8,
 }
 
@@ -24,7 +26,8 @@ impl Default for Preferences {
             base: "neutral".into(),
             accent: "neutral".into(),
             chart: "neutral".into(),
-            radius: 10,
+            radius_preset: None,
+            radius: RadiusPreset::Default.points(),
         }
     }
 }
@@ -55,7 +58,29 @@ impl Preferences {
         if !ColorTheme::ALL.iter().any(|item| item.name() == self.chart) {
             self.chart = defaults.chart;
         }
-        self.radius = self.radius.min(24);
+        let preset = RadiusPreset::ALL[self.selected_radius()];
+        self.set_radius(preset);
+    }
+
+    fn selected_radius(&self) -> usize {
+        if let Some(label) = &self.radius_preset
+            && let Some(index) = RadiusPreset::ALL
+                .iter()
+                .position(|preset| preset.label() == label)
+        {
+            return index;
+        }
+        // Older gallery versions saved the numeric slider value.
+        RadiusPreset::ALL
+            .iter()
+            .enumerate()
+            .min_by_key(|(_, preset)| preset.points().abs_diff(self.radius))
+            .map_or(0, |(index, _)| index)
+    }
+
+    fn set_radius(&mut self, preset: RadiusPreset) {
+        self.radius_preset = (preset != RadiusPreset::Default).then(|| preset.label().into());
+        self.radius = RadiusPreset::Default.points();
     }
 
     pub(super) fn apply(&self, ctx: &egui::Context) {
@@ -78,7 +103,7 @@ impl Preferences {
         };
         Theme::nova(base, color(&self.accent))
             .with_chart_color(color(&self.chart))
-            .with_radius(self.radius)
+            .with_radius_preset(RadiusPreset::ALL[self.selected_radius()])
             .apply(ctx, mode);
     }
 
@@ -90,6 +115,7 @@ impl Preferences {
         let old = self.clone();
         let bases: Vec<_> = BaseColor::ALL.iter().map(|v| v.name()).collect();
         let colors: Vec<_> = ColorTheme::ALL.iter().map(|v| v.name()).collect();
+        let radius_options = RadiusPreset::ALL.map(RadiusPreset::label);
         Flex::row()
             .gap(12.0)
             .wrap(true)
@@ -100,14 +126,13 @@ impl Preferences {
                 palette_select(ui, "Accent", &mut self.accent, &colors);
                 palette_select(ui, "Chart", &mut self.chart, &colors);
                 ui.vertical(|ui| {
-                    let mut radius = f32::from(self.radius);
+                    let mut radius = self.selected_radius();
                     if ui
-                        .add(Slider::new("Radius", &mut radius, 0.0..=24.0).step_by(1.0))
+                        .add(Select::new("Radius", &mut radius, &radius_options))
                         .changed()
                     {
-                        self.radius = radius.round() as u8;
+                        self.set_radius(RadiusPreset::ALL[radius]);
                     }
-                    ui.label(format!("{} pt", self.radius));
                 });
                 if ui
                     .add(Button::new("Reset theme").variant(Variant::Ghost))
@@ -160,12 +185,32 @@ mod tests {
             base: "zinc".into(),
             accent: "blue".into(),
             chart: "rose".into(),
-            radius: 16,
+            radius_preset: Some("Medium".into()),
+            ..Preferences::default()
         };
         let mut storage = Storage::default();
         preferences.save(&mut storage);
         assert_eq!(Preferences::load(Some(&storage)), preferences);
         storage.0.insert(STORAGE_KEY.into(), "invalid RON".into());
         assert_eq!(Preferences::load(Some(&storage)), Preferences::default());
+    }
+
+    #[test]
+    fn migrates_saved_numeric_radii_to_the_nearest_preset() {
+        for (old, expected) in [
+            (0, RadiusPreset::None),
+            (6, RadiusPreset::Small),
+            (10, RadiusPreset::Default),
+            (24, RadiusPreset::Large),
+        ] {
+            let mut storage = Storage::default();
+            storage
+                .0
+                .insert(STORAGE_KEY.into(), format!("(radius:{old})"));
+            let preferences = Preferences::load(Some(&storage));
+            assert_eq!(RadiusPreset::ALL[preferences.selected_radius()], expected);
+            preferences.save(&mut storage);
+            assert_eq!(Preferences::load(Some(&storage)), preferences);
+        }
     }
 }
