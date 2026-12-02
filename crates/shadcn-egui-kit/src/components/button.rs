@@ -62,7 +62,11 @@ impl<'a> Button<'a> {
         let theme = Theme::current(ui.ctx());
         let t = theme.tokens(ui.ctx());
         let dark_mode = ui.visuals().dark_mode;
-        let (mut fill, mut fg, border) = role_colors(self.variant, t, dark_mode);
+        let (mut fill, mut fg, mut border) = role_colors(self.variant, t, dark_mode);
+        if self.variant == Variant::Outline && dark_mode {
+            fill = t.input.gamma_multiply(0.30);
+            border = t.input;
+        }
         let height = match self.size {
             Size::Small => 28.0,
             Size::Default | Size::Icon => 32.0,
@@ -84,18 +88,39 @@ impl<'a> Button<'a> {
             None => WidgetInfo::labeled(role, r.enabled(), self.label),
         });
         if r.hovered() || r.is_pointer_button_down_on() {
-            if matches!(self.variant, Variant::Ghost | Variant::Outline) {
-                fill = t.accent;
-                fg = t.accent_foreground;
-            } else if self.variant == Variant::Destructive {
-                fill = destructive_fill(t, dark_mode, true);
-            } else if self.variant != Variant::Link {
-                let strength = if r.is_pointer_button_down_on() {
-                    0.18
-                } else {
-                    0.10
-                };
-                fill = egui::lerp(egui::Rgba::from(fill)..=egui::Rgba::from(fg), strength).into();
+            let pressed = r.is_pointer_button_down_on();
+            match self.variant {
+                Variant::Default => {
+                    fill = t.primary.gamma_multiply(if pressed { 0.70 } else { 0.80 });
+                }
+                Variant::Secondary => {
+                    let strength = if pressed { 0.10 } else { 0.05 };
+                    fill = egui::lerp(
+                        egui::Rgba::from(t.secondary)..=egui::Rgba::from(t.foreground),
+                        strength,
+                    )
+                    .into();
+                }
+                Variant::Outline => {
+                    fill = if dark_mode {
+                        t.input.gamma_multiply(if pressed { 0.60 } else { 0.50 })
+                    } else {
+                        t.muted
+                    };
+                    fg = t.foreground;
+                }
+                Variant::Ghost => {
+                    fill = if dark_mode {
+                        t.muted.gamma_multiply(if pressed { 0.65 } else { 0.50 })
+                    } else {
+                        t.muted
+                    };
+                    fg = t.foreground;
+                }
+                Variant::Destructive => {
+                    fill = destructive_fill(t, dark_mode, true);
+                }
+                Variant::Link => {}
             }
         }
         ui.painter().rect(

@@ -68,7 +68,8 @@ pub(super) fn role_colors(
             Color32::TRANSPARENT,
         ),
         Variant::Outline => (t.background, t.foreground, t.border),
-        Variant::Ghost | Variant::Link => (Color32::TRANSPARENT, t.primary, Color32::TRANSPARENT),
+        Variant::Ghost => (Color32::TRANSPARENT, t.foreground, Color32::TRANSPARENT),
+        Variant::Link => (Color32::TRANSPARENT, t.primary, Color32::TRANSPARENT),
     }
 }
 
