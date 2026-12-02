@@ -124,7 +124,11 @@ impl Gallery {
                 &mut self.color,
                 &["Blue", "Green", "Violet"],
             ));
-            ui.add(Slider::new("Volume", &mut self.amount, 0.0..=100.0));
+            ui.add(
+                Slider::new("Volume", &mut self.amount, 0.0..=100.0)
+                    .width(320.0)
+                    .step_by(1.0),
+            );
             ui.label(format!("{:.0}%", self.amount));
         });
     }

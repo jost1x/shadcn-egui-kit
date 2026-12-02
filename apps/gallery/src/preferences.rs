@@ -96,7 +96,7 @@ impl Preferences {
             ui.vertical(|ui| {
                 let mut radius = f32::from(self.radius);
                 if ui
-                    .add(Slider::new("Radius", &mut radius, 0.0..=24.0))
+                    .add(Slider::new("Radius", &mut radius, 0.0..=24.0).step_by(1.0))
                     .changed()
                 {
                     self.radius = radius.round() as u8;
