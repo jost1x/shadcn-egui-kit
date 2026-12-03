@@ -19,7 +19,8 @@ struct Gallery {
     subscribed: bool,
     notifications: bool,
     density: usize,
-    color: usize,
+    fruit: usize,
+    align_select_item: bool,
     amount: f32,
     clicks: u32,
     dialog_open: bool,
@@ -49,6 +50,8 @@ impl Gallery {
         preferences.apply(&cc.egui_ctx);
         Self {
             preferences,
+            fruit: usize::MAX,
+            align_select_item: true,
             amount: 45.0,
             ..Self::default()
         }

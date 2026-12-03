@@ -1,7 +1,7 @@
 use eframe::egui::{self, Ui};
 use shadcn_egui_kit::{
-    Alert, Badge, Button, Card, Checkbox, Dialog, FormField, Icon, Input, RadioGroup, Select, Size,
-    Slider, Switch, Tabs, Textarea, Theme, Tooltip, TooltipSide, Variant,
+    Alert, Badge, Button, Card, Checkbox, Dialog, FormField, Icon, Input, RadioGroup, Select,
+    SelectPosition, Size, Slider, Switch, Tabs, Textarea, Theme, Tooltip, TooltipSide, Variant,
 };
 
 use super::Gallery;
@@ -119,11 +119,26 @@ impl Gallery {
                 &mut self.notifications,
             ));
             RadioGroup::new("Density", &mut self.density, &["Comfortable", "Compact"]).show(ui);
-            ui.add(Select::new(
-                "Color",
-                &mut self.color,
-                &["Blue", "Green", "Violet"],
+            ui.add(Switch::new(
+                "Align item with trigger",
+                &mut self.align_select_item,
             ));
+            let position = if self.align_select_item {
+                SelectPosition::ItemAligned
+            } else {
+                SelectPosition::Popper
+            };
+            ui.add(
+                Select::new(
+                    "Fruit",
+                    &mut self.fruit,
+                    &["Apple", "Banana", "Blueberry", "Grapes", "Pineapple"],
+                )
+                .placeholder("Select a fruit")
+                .group_label("Fruits")
+                .width(192.0)
+                .position(position),
+            );
             ui.add(
                 Slider::new("Volume", &mut self.amount, 0.0..=100.0)
                     .width(320.0)
