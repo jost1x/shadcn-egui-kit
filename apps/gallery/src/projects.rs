@@ -2,9 +2,9 @@ use std::collections::BTreeSet;
 
 use eframe::egui::{self, Ui};
 use shadcn_egui_kit::{
-    Avatar, Badge, Button, Combobox, DropdownMenu, Empty, FormField, Icon, Input, MenuEntry,
-    MenuItem, Popover, Progress, Select, Sheet, SheetState, Skeleton, Table, TableColumn,
-    TableSort, Toast, ToastKind, Toaster, Variant,
+    AlertDialog, Avatar, Badge, Button, Combobox, ContextMenu, DropdownMenu, Empty, FormField,
+    Icon, Input, MenuEntry, MenuItem, Popover, Progress, Select, Sheet, SheetState, Skeleton,
+    Table, TableColumn, TableSort, Toast, ToastKind, Toaster, Variant,
 };
 
 const OWNERS: &[&str] = &["Sofía Reyes", "Leo Chen", "Mina Kim", "Taylor Brooks"];
@@ -28,6 +28,24 @@ enum Notice {
 enum RowAction {
     Edit(u64),
     Archive(u64),
+    Delete(u64),
+}
+
+fn project_actions(id: u64) -> [MenuEntry<'static, RowAction>; 4] {
+    [
+        MenuItem::new("Edit project", RowAction::Edit(id)).into(),
+        MenuItem::new("Archive project", RowAction::Archive(id)).into(),
+        MenuEntry::Separator,
+        MenuItem::new("Delete permanently", RowAction::Delete(id))
+            .destructive(true)
+            .into(),
+    ]
+}
+
+struct PendingDelete {
+    id: u64,
+    name: String,
+    trigger: egui::Id,
 }
 
 pub(super) struct Projects {
@@ -40,6 +58,8 @@ pub(super) struct Projects {
     edit: SheetState,
     draft: Option<Project>,
     edit_trigger: Option<egui::Id>,
+    pending_delete: Option<PendingDelete>,
+    delete_open: bool,
     toasts: Toaster<Notice>,
     loading_until: Option<f64>,
     next_id: u64,
@@ -75,6 +95,8 @@ impl Default for Projects {
             edit: SheetState::default(),
             draft: None,
             edit_trigger: None,
+            pending_delete: None,
+            delete_open: false,
             toasts: Toaster::new(egui::Id::unique("projects-toasts")),
             loading_until: None,
         }
@@ -87,52 +109,55 @@ impl Projects {
         if self.loading_until.is_some_and(|end| time >= end) {
             self.loading_until = None;
         }
-        ui.horizontal_wrapped(|ui| {
-            let add = ui.add(Button::new("New project"));
-            if add.clicked() {
-                self.open_editor(add.id, None);
-            }
-            let filter = ui.add(Button::new("Filters").variant(Variant::Outline));
-            Popover::new(&filter).show(|ui| {
-                ui.add(Select::new(
-                    "Status filter",
-                    &mut self.status_filter,
-                    FILTERS,
-                ));
-                ui.checkbox(&mut self.only_mine, "Only my projects");
-                if ui.add(Button::new("Apply filters")).clicked() {
-                    ui.close();
+        let new_project = ui
+            .horizontal_wrapped(|ui| {
+                let add = ui.add(Button::new("New project"));
+                if add.clicked() {
+                    self.open_editor(add.id, None);
                 }
-            });
-            if ui
-                .add(Button::new("Refresh").variant(Variant::Ghost))
-                .clicked()
-            {
-                self.loading_until = Some(time + 0.8);
-            }
-            let mut avatar = Avatar::new("SR").alt("Sofía Reyes");
-            if let Some(photo) = photo {
-                avatar = avatar.image(photo);
-            }
-            let account = ui
-                .add(avatar)
-                .interact(egui::Sense::click())
-                .on_hover_text("Account menu");
-            account.widget_info(|| {
-                egui::WidgetInfo::labeled(egui::Role::Button, account.enabled(), "Account menu")
-            });
-            let menu = [
-                MenuEntry::Label("Sofía Reyes"),
-                MenuEntry::Separator,
-                MenuItem::new("Show my projects", true)
-                    .icon(Icon::Folder)
-                    .into(),
-                MenuItem::new("Show all owners", false).into(),
-            ];
-            if let Some(only_mine) = DropdownMenu::new(&account).show(&menu) {
-                self.only_mine = only_mine;
-            }
-        });
+                let filter = ui.add(Button::new("Filters").variant(Variant::Outline));
+                Popover::new(&filter).show(|ui| {
+                    ui.add(Select::new(
+                        "Status filter",
+                        &mut self.status_filter,
+                        FILTERS,
+                    ));
+                    ui.checkbox(&mut self.only_mine, "Only my projects");
+                    if ui.add(Button::new("Apply filters")).clicked() {
+                        ui.close();
+                    }
+                });
+                if ui
+                    .add(Button::new("Refresh").variant(Variant::Ghost))
+                    .clicked()
+                {
+                    self.loading_until = Some(time + 0.8);
+                }
+                let mut avatar = Avatar::new("SR").alt("Sofía Reyes");
+                if let Some(photo) = photo {
+                    avatar = avatar.image(photo);
+                }
+                let account = ui
+                    .add(avatar)
+                    .interact(egui::Sense::click())
+                    .on_hover_text("Account menu");
+                account.widget_info(|| {
+                    egui::WidgetInfo::labeled(egui::Role::Button, account.enabled(), "Account menu")
+                });
+                let menu = [
+                    MenuEntry::Label("Sofía Reyes"),
+                    MenuEntry::Separator,
+                    MenuItem::new("Show my projects", true)
+                        .icon(Icon::Folder)
+                        .into(),
+                    MenuItem::new("Show all owners", false).into(),
+                ];
+                if let Some(only_mine) = DropdownMenu::new(&account).show(&menu) {
+                    self.only_mine = only_mine;
+                }
+                add.id
+            })
+            .inner;
         ui.add_space(8.0);
         ui.add(Input::new("Search projects", &mut self.query).placeholder("Project name or owner"));
         ui.add_space(8.0);
@@ -149,6 +174,7 @@ impl Projects {
             self.results(ui);
         }
         self.editor(ui);
+        self.confirm_delete(ui.ctx(), new_project);
     }
 
     fn results(&mut self, ui: &mut Ui) {
@@ -221,7 +247,8 @@ impl Projects {
             .into_iter()
             .map(|project| (project.id, project))
             .collect();
-        let mut event = None;
+        let mut dropdown_event = None;
+        let mut context_event = None;
         Table::new(
             egui::Id::unique("project-table"),
             &[
@@ -232,7 +259,7 @@ impl Projects {
                 TableColumn::new("Actions").width(65.0),
             ],
         )
-        .show(
+        .show_with_rows(
             ui,
             &ordered,
             &mut self.sort,
@@ -266,24 +293,25 @@ impl Projects {
                             &format!("Actions for {}", project.name),
                             Icon::Ellipsis,
                         ));
-                        let menu = [
-                            MenuItem::new("Edit project", RowAction::Edit(*id)).into(),
-                            MenuEntry::Separator,
-                            MenuItem::new("Archive project", RowAction::Archive(*id))
-                                .destructive(true)
-                                .into(),
-                        ];
                         if let Some(action) = DropdownMenu::new(&button)
                             .align(egui::RectAlign::BOTTOM_END)
-                            .show(&menu)
+                            .show(&project_actions(*id))
                         {
-                            event = Some((button.id, action));
+                            dropdown_event = Some((button.id, action));
                         }
                     }
                 }
             },
+            |id, row| {
+                row.ctx.accesskit_node_builder(row.id, |node| {
+                    node.set_label(format!("Project {}", by_id[id].name));
+                });
+                if let Some(action) = ContextMenu::new(row).show(&project_actions(*id)) {
+                    context_event = Some((row.id, action));
+                }
+            },
         );
-        match event {
+        match context_event.or(dropdown_event) {
             Some((trigger, RowAction::Edit(id))) => {
                 self.open_editor(
                     trigger,
@@ -304,7 +332,46 @@ impl Projects {
                     );
                 }
             }
+            Some((trigger, RowAction::Delete(id))) => {
+                if let Some(project) = self.projects.iter().find(|project| project.id == id) {
+                    self.pending_delete = Some(PendingDelete {
+                        id,
+                        name: project.name.clone(),
+                        trigger,
+                    });
+                    self.delete_open = true;
+                }
+            }
             None => {}
+        }
+    }
+
+    fn confirm_delete(&mut self, ctx: &egui::Context, fallback: egui::Id) {
+        let Some(pending) = &mut self.pending_delete else {
+            return;
+        };
+        let description = format!(
+            "Delete {} permanently? This action cannot be undone.",
+            pending.name
+        );
+        if AlertDialog::new(
+            egui::Id::unique("delete-project"),
+            "Delete project?",
+            &description,
+        )
+        .confirm_label("Delete project")
+        .destructive(true)
+        .return_focus_to(pending.trigger)
+        .show(ctx, &mut self.delete_open)
+        {
+            self.projects.retain(|project| project.id != pending.id);
+            self.selected.remove(&pending.id);
+            pending.trigger = fallback;
+            self.toasts.push(
+                Toast::new("Project deleted")
+                    .description(&pending.name)
+                    .kind(ToastKind::Success),
+            );
         }
     }
 
@@ -459,5 +526,64 @@ mod tests {
         app.run();
         assert_eq!(app.state().projects.len(), 5);
         app.get_by_label("Actions for Workspace redesign");
+    }
+
+    #[test]
+    fn project_context_menu_requires_confirmation_to_delete() {
+        let mut app = Harness::builder()
+            .with_size([820.0, 700.0])
+            .with_max_steps(16)
+            .with_context_setup(|ctx| Theme::default().apply(ctx, egui::ThemePreference::Light))
+            .build_ui_state(
+                |ui, projects: &mut Projects| projects.show(ui, None),
+                Projects::default(),
+            );
+        let row = "Project Workspace redesign";
+        app.get_by_label(row)
+            .click_button(egui::PointerButton::Secondary);
+        app.run();
+        app.get_by_label("Edit project");
+        app.key_press(egui::Key::Escape);
+        app.run();
+        assert!(app.get_by_label(row).is_focused());
+
+        app.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::F10);
+        app.run();
+        assert!(app.get_by_label("Edit project").is_focused());
+        app.key_press(egui::Key::End);
+        app.run();
+        app.key_press(egui::Key::Enter);
+        app.run();
+        assert!(app.get_by_label("Cancel").is_focused());
+        app.get_by_label("Cancel").click();
+        app.run();
+        assert_eq!(app.state().projects.len(), 5);
+        assert!(app.get_by_label(row).is_focused());
+
+        app.get_by_label("Actions for Workspace redesign").click();
+        app.run();
+        app.get_by_label("Delete permanently").click();
+        app.run();
+        app.get_by_label("New project").click();
+        app.run();
+        assert_eq!(app.state().projects.len(), 5);
+        app.get_by_label("Delete project");
+        app.key_press(egui::Key::Escape);
+        app.run();
+        assert_eq!(app.state().projects.len(), 5);
+        assert!(
+            app.get_by_label("Actions for Workspace redesign")
+                .is_focused()
+        );
+
+        app.get_by_label("Actions for Workspace redesign").click();
+        app.run();
+        app.get_by_label("Delete permanently").click();
+        app.run();
+        app.get_by_label("Delete project").click();
+        app.run();
+        assert_eq!(app.state().projects.len(), 4);
+        assert!(app.query_by_label(row).is_none());
+        assert!(app.get_by_label("New project").is_focused());
     }
 }
