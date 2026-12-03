@@ -1,5 +1,6 @@
 mod alert;
 mod appearance;
+mod avatar;
 mod badge;
 mod boolean_control;
 mod button;
@@ -16,6 +17,7 @@ mod tooltip;
 
 pub use alert::Alert;
 pub use appearance::Variant;
+pub use avatar::{Avatar, AvatarSize};
 pub use badge::Badge;
 pub use boolean_control::{BooleanControl, Checkbox, Switch};
 pub use button::{Button, Size};
