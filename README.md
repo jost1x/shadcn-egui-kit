@@ -2,6 +2,8 @@
 
 Librería personal de componentes Rust para `egui`, inspirada en el estilo Nova de shadcn/ui. Incluye temas claro, oscuro y del sistema, paletas con los colores oficiales de shadcn y la opción de cambiar cualquier token desde Rust.
 
+Consulta el [checklist de componentes](COMPONENTS.md) para ver qué está implementado y qué falta.
+
 ## Galería Linux
 
 Requiere Rust 1.95 o posterior, una sesión Wayland o X11 y un controlador compatible con `wgpu`. La galería guarda sus preferencias con `eframe::Storage`.
@@ -15,6 +17,8 @@ El catálogo agrupa los componentes por función. Cada página muestra ejemplos 
 En **Navigation & overlays → Sidebar** puedes probar los lados izquierdo y derecho, las variantes normal, flotante e inset, y los modos de colapso. La demo permite abrir el cajón, cambiar la dirección de lectura, arrastrar el borde para redimensionar y probar submenús, acciones e indicadores.
 
 En **Gallery → Projects** puedes buscar y filtrar proyectos, ordenar y seleccionar filas, editar en un panel lateral y deshacer el archivado desde una notificación. La pantalla también muestra los estados de carga y de lista vacía.
+
+Abre las acciones de una fila con clic derecho, con `Shift+F10` cuando tiene el foco o con el botón de tres puntos. La eliminación permanente requiere confirmación en un `AlertDialog`.
 
 ## Menús, paneles y tablas
 
