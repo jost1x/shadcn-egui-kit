@@ -51,6 +51,8 @@ impl Gallery {
             Page::Dialog => self.dialogs(ui),
             Page::Tooltip => self.tooltips(ui),
             Page::DropdownMenu
+            | Page::ContextMenu
+            | Page::AlertDialog
             | Page::Popover
             | Page::Sheet
             | Page::Combobox

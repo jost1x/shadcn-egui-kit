@@ -2,16 +2,19 @@ use std::{collections::BTreeSet, time::Duration};
 
 use eframe::egui::{self, Ui};
 use shadcn_egui_kit::{
-    Button, Card, Combobox, ComboboxItem, DropdownMenu, Empty, Icon, Input, MenuEntry, MenuItem,
-    Popover, Progress, Sheet, SheetSide, SheetState, Skeleton, Table, TableColumn, TableSort,
-    Toast, ToastKind, Toaster, Variant,
+    AlertDialog, Button, Card, Combobox, ComboboxItem, ContextMenu, DropdownMenu, Empty, Icon,
+    Input, MenuEntry, MenuItem, Popover, Progress, Sheet, SheetSide, SheetState, Skeleton, Table,
+    TableColumn, TableSort, Toast, ToastKind, Toaster, Variant,
 };
 
 use crate::catalog::Page;
 
 pub(super) struct ComponentExamples {
     menu_action: Option<&'static str>,
+    context_action: Option<&'static str>,
     show_archived: bool,
+    alert_open: bool,
+    alert_confirmed: bool,
     popover_text: String,
     combo_values: [usize; 8],
     combo_multiple: BTreeSet<usize>,
@@ -29,7 +32,10 @@ impl Default for ComponentExamples {
     fn default() -> Self {
         Self {
             menu_action: None,
+            context_action: None,
             show_archived: false,
+            alert_open: false,
+            alert_confirmed: false,
             popover_text: String::new(),
             combo_values: [usize::MAX; 8],
             combo_multiple: BTreeSet::from([0, 1, 2, 3, 4]),
@@ -49,6 +55,8 @@ impl ComponentExamples {
     pub(super) fn show(&mut self, page: Page, ui: &mut Ui) {
         match page {
             Page::DropdownMenu => self.dropdown(ui),
+            Page::ContextMenu => self.context_menu(ui),
+            Page::AlertDialog => self.alert_dialog(ui),
             Page::Popover => self.popover(ui),
             Page::Sheet => self.sheet(ui),
             Page::Combobox => self.combobox(ui),
@@ -105,6 +113,53 @@ impl ComponentExamples {
             });
             if !self.popover_text.is_empty() {
                 ui.label(&self.popover_text);
+            }
+        });
+    }
+
+    fn context_menu(&mut self, ui: &mut Ui) {
+        Card::new("Project actions").show(ui, |ui| {
+            ui.label("Right-click or press Shift+F10 on the trigger.");
+            let response = ui.add(Button::new("Context menu trigger").variant(Variant::Outline));
+            let items = [
+                MenuEntry::Label("Project"),
+                MenuItem::new("Edit", "Edit").icon(Icon::Settings).into(),
+                MenuItem::new("Duplicate", "Duplicate")
+                    .enabled(false)
+                    .into(),
+                MenuEntry::Separator,
+                MenuItem::new("Archive", "Archive").destructive(true).into(),
+            ];
+            if let Some(action) = ContextMenu::new(&response).show(&items) {
+                self.context_action = Some(action);
+            }
+            if let Some(action) = self.context_action {
+                ui.label(format!("Selected action: {action}"));
+            }
+        });
+    }
+
+    fn alert_dialog(&mut self, ui: &mut Ui) {
+        Card::new("Destructive confirmation").show(ui, |ui| {
+            let trigger = ui.add(Button::new("Delete draft").variant(Variant::Outline));
+            if trigger.clicked() {
+                self.alert_open = true;
+                self.alert_confirmed = false;
+            }
+            if AlertDialog::new(
+                ui.make_persistent_id("delete-draft"),
+                "Delete draft?",
+                "This will permanently delete the draft.",
+            )
+            .confirm_label("Delete")
+            .destructive(true)
+            .return_focus_to(trigger.id)
+            .show(ui.ctx(), &mut self.alert_open)
+            {
+                self.alert_confirmed = true;
+            }
+            if self.alert_confirmed {
+                ui.label("Draft deleted.");
             }
         });
     }
