@@ -2,7 +2,9 @@ use eframe::egui::{self, Ui};
 use shadcn_egui_kit::{Button, Sidebar, SidebarRegion, SidebarState, Variant};
 
 mod catalog;
+mod component_examples;
 mod preferences;
+mod projects;
 mod sections;
 mod sidebar_demo;
 
@@ -16,6 +18,8 @@ struct Gallery {
     page: Page,
     catalog: SidebarState,
     sidebar_demo: SidebarDemo,
+    projects: projects::Projects,
+    component_examples: component_examples::ComponentExamples,
     show_theme: bool,
     tabs_example: usize,
     overview_tab: usize,
@@ -142,6 +146,11 @@ impl eframe::App for Gallery {
                     });
                 });
         });
+        match self.page {
+            Page::Projects => self.projects.notifications(ui.ctx()),
+            Page::Toast => self.component_examples.notifications(ui.ctx()),
+            _ => {}
+        }
     }
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {

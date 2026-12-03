@@ -9,3 +9,6 @@ publish.workspace = true
 eframe = { workspace = true, features = ["persistence"] }
 serde = { version = "1", features = ["derive"] }
 shadcn-egui-kit = { path = "../../crates/shadcn-egui-kit" }
+
+[dev-dependencies]
+egui_kittest.workspace = true

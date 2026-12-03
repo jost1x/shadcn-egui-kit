@@ -1,8 +1,8 @@
 use eframe::egui::{self, Ui};
 use shadcn_egui_kit::{
-    Card, Icon, Input, Select, Sidebar, SidebarAction, SidebarCollapse, SidebarGroup,
-    SidebarMenuItem, SidebarRegion, SidebarSide, SidebarState, SidebarVariant, SidebarView, Switch,
-    Theme,
+    Card, DropdownMenu, Icon, Input, MenuEntry, MenuItem, Select, Sidebar, SidebarAction,
+    SidebarCollapse, SidebarGroup, SidebarMenuItem, SidebarRegion, SidebarSide, SidebarState,
+    SidebarVariant, SidebarView, Switch, Theme,
 };
 
 const DESTINATIONS: &[(&str, Icon)] = &[
@@ -174,7 +174,7 @@ impl SidebarDemo {
                 let mut row = SidebarMenuItem::new("Inbox")
                     .icon(Icon::Inbox)
                     .active(self.destination == 1)
-                    .action(SidebarAction::new("Mark all as read", Icon::Check).on_hover(true));
+                    .action(SidebarAction::new("Inbox actions", Icon::Ellipsis).on_hover(true));
                 if self.unread > 0 {
                     row = row.badge(&count);
                 }
@@ -182,8 +182,17 @@ impl SidebarDemo {
                 if response.button.clicked() {
                     self.navigate(ui, view, 1);
                 }
-                if response.action.is_some_and(|action| action.clicked()) {
-                    self.unread = 0;
+                if let Some(action) = response.action {
+                    let menu = [
+                        MenuEntry::Label("Inbox"),
+                        MenuItem::new("Mark all as read", ())
+                            .icon(Icon::Check)
+                            .enabled(self.unread > 0)
+                            .into(),
+                    ];
+                    if DropdownMenu::new(&action).show(&menu).is_some() {
+                        self.unread = 0;
+                    }
                 }
             }
         });

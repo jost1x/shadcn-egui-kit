@@ -31,6 +31,7 @@ impl Gallery {
     pub(super) fn show_examples(&mut self, ui: &mut Ui) {
         match self.page {
             Page::Overview => self.overview(ui),
+            Page::Projects => self.projects.show(ui, self.avatar_photo.as_ref()),
             Page::Button => self.buttons(ui),
             Page::Input => self.inputs(ui),
             Page::Textarea => self.textareas(ui),
@@ -49,6 +50,15 @@ impl Gallery {
             Page::Sidebar => self.sidebar_demo.show(ui),
             Page::Dialog => self.dialogs(ui),
             Page::Tooltip => self.tooltips(ui),
+            Page::DropdownMenu
+            | Page::Popover
+            | Page::Sheet
+            | Page::Combobox
+            | Page::Table
+            | Page::Toast
+            | Page::Empty
+            | Page::Skeleton
+            | Page::Progress => self.component_examples.show(self.page, ui),
         }
     }
 
