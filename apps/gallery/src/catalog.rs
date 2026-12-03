@@ -1,0 +1,111 @@
+use eframe::egui::{self, Ui};
+use shadcn_egui_kit::{SidebarGroup, SidebarMenuItem, SidebarView, Theme};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub(super) enum Page {
+    #[default]
+    Overview,
+    Button,
+    Input,
+    Textarea,
+    Label,
+    FormField,
+    Select,
+    Checkbox,
+    Switch,
+    RadioGroup,
+    Slider,
+    Avatar,
+    Card,
+    Badge,
+    Alert,
+    Tabs,
+    Sidebar,
+    Dialog,
+    Tooltip,
+}
+
+const GROUPS: &[(&str, &[Page])] = &[
+    ("Gallery", &[Page::Overview]),
+    ("Actions", &[Page::Button]),
+    (
+        "Forms",
+        &[
+            Page::Input,
+            Page::Textarea,
+            Page::Label,
+            Page::FormField,
+            Page::Select,
+            Page::Checkbox,
+            Page::Switch,
+            Page::RadioGroup,
+            Page::Slider,
+        ],
+    ),
+    (
+        "Display",
+        &[Page::Avatar, Page::Card, Page::Badge, Page::Alert],
+    ),
+    (
+        "Navigation & overlays",
+        &[Page::Tabs, Page::Sidebar, Page::Dialog, Page::Tooltip],
+    ),
+];
+
+impl Page {
+    pub(super) fn title(self) -> &'static str {
+        match self {
+            Self::Overview => "Overview",
+            Self::Button => "Button",
+            Self::Input => "Input",
+            Self::Textarea => "Textarea",
+            Self::Label => "Label",
+            Self::FormField => "Form Field",
+            Self::Select => "Select",
+            Self::Checkbox => "Checkbox",
+            Self::Switch => "Switch",
+            Self::RadioGroup => "Radio Group",
+            Self::Slider => "Slider",
+            Self::Avatar => "Avatar",
+            Self::Card => "Card",
+            Self::Badge => "Badge",
+            Self::Alert => "Alert",
+            Self::Tabs => "Tabs",
+            Self::Sidebar => "Sidebar",
+            Self::Dialog => "Dialog",
+            Self::Tooltip => "Tooltip",
+        }
+    }
+
+    pub(super) fn sidebar(&mut self, ui: &mut Ui, view: SidebarView) {
+        ui.spacing_mut().item_spacing.y = 2.0;
+        for &(group, pages) in GROUPS {
+            SidebarGroup::new(group).show(ui, view, |ui| {
+                for &page in pages {
+                    let row = SidebarMenuItem::new(page.title())
+                        .height(28.0)
+                        .active(*self == page)
+                        .show(ui, view);
+                    if row.button.clicked() {
+                        *self = page;
+                        if view.drawer {
+                            ui.close();
+                        }
+                    }
+                }
+            });
+        }
+    }
+}
+
+pub(super) fn chrome_frame(ui: &Ui) -> egui::Frame {
+    let theme = Theme::current(ui.ctx());
+    let tokens = match ui.ctx().theme() {
+        egui::Theme::Light => &theme.light,
+        egui::Theme::Dark => &theme.dark,
+    };
+    egui::Frame::NONE
+        .inner_margin(12)
+        .fill(tokens.background)
+        .stroke(egui::Stroke::new(1.0, tokens.border))
+}

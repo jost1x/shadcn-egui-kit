@@ -1,10 +1,13 @@
 use eframe::egui::{self, Ui};
 use shadcn_egui_kit::{
-    Alert, Badge, Button, Card, Checkbox, Dialog, FormField, Icon, Input, RadioGroup, Select,
-    SelectPosition, Size, Slider, Switch, Tabs, Textarea, Theme, Tooltip, TooltipSide, Variant,
+    Alert, Avatar, AvatarSize, Badge, Button, Card, Checkbox, Dialog, FormField, Icon, Input,
+    Label, RadioGroup, Select, SelectPosition, Size, Slider, Switch, Tabs, Textarea, Theme,
+    Tooltip, TooltipSide, Variant,
 };
 
-use super::Gallery;
+use super::{Gallery, catalog::Page};
+
+const FRUITS: &[&str] = &["Apple", "Banana", "Blueberry", "Grapes", "Pineapple"];
 
 const VARIANTS: &[(&str, Variant)] = &[
     ("Default", Variant::Default),
@@ -15,35 +18,64 @@ const VARIANTS: &[(&str, Variant)] = &[
     ("Link", Variant::Link),
 ];
 
+fn example(ui: &mut Ui, title: &str, body: impl FnOnce(&mut Ui)) {
+    Card::new(title).show(ui, |ui| {
+        ui.set_min_width(ui.available_width());
+        ui.add_space(8.0);
+        body(ui);
+    });
+    ui.add_space(12.0);
+}
+
 impl Gallery {
-    pub(super) fn overview(&mut self, ui: &mut Ui) {
-        Card::new("Preview")
-            .description("A compact settings screen built with the kit.")
-            .show(ui, |ui| {
-                ui.set_min_width(ui.available_width());
-                Tabs::new(&mut self.tab, &["Profile", "Notifications"]).show(ui);
-                ui.add_space(8.0);
-                if self.tab == 0 {
-                    ui.add(Input::new("Display name", &mut self.name).placeholder("Ada Lovelace"));
-                    ui.add(
-                        Textarea::new("Bio", &mut self.notes).placeholder("Tell us about yourself"),
-                    );
-                } else {
-                    ui.add(Switch::new(
-                        "Desktop notifications",
-                        &mut self.notifications,
-                    ));
-                    ui.add(Checkbox::new("Weekly summary", &mut self.subscribed));
-                }
+    pub(super) fn show_examples(&mut self, ui: &mut Ui) {
+        match self.page {
+            Page::Overview => self.overview(ui),
+            Page::Button => self.buttons(ui),
+            Page::Input => self.inputs(ui),
+            Page::Textarea => self.textareas(ui),
+            Page::Label => self.labels(ui),
+            Page::FormField => self.form_fields(ui),
+            Page::Select => self.selects(ui),
+            Page::Checkbox => self.checkboxes(ui),
+            Page::Switch => self.switches(ui),
+            Page::RadioGroup => self.radios(ui),
+            Page::Slider => self.sliders(ui),
+            Page::Avatar => self.avatars(ui),
+            Page::Card => self.cards(ui),
+            Page::Badge => self.badges(ui),
+            Page::Alert => self.alerts(ui),
+            Page::Tabs => self.tabs(ui),
+            Page::Sidebar => self.sidebar_demo.show(ui),
+            Page::Dialog => self.dialogs(ui),
+            Page::Tooltip => self.tooltips(ui),
+        }
+    }
+
+    fn overview(&mut self, ui: &mut Ui) {
+        example(ui, "Profile settings", |ui| {
+            Tabs::new(&mut self.overview_tab, &["Profile", "Notifications"]).show(ui);
+            ui.add_space(8.0);
+            if self.overview_tab == 0 {
+                ui.add(Input::new("Display name", &mut self.name).placeholder("Ada Lovelace"));
+                ui.add(Textarea::new("Bio", &mut self.notes).placeholder("Tell us about yourself"));
+            } else {
+                ui.add(Switch::new(
+                    "Desktop notifications",
+                    &mut self.notifications,
+                ));
+                ui.add(Checkbox::new("Weekly summary", &mut self.subscribed));
+            }
+            ui.horizontal_wrapped(|ui| {
                 if ui.add(Button::new("Save changes")).clicked() {
-                    self.clicks += 1;
+                    self.overview_saved = true;
                 }
-                if self.clicks > 0 {
+                if self.overview_saved {
                     ui.add(Badge::new("Saved").variant(Variant::Secondary));
                 }
             });
-        ui.add_space(12.0);
-        Card::new("Chart palette").show(ui, |ui| {
+        });
+        example(ui, "Chart palette", |ui| {
             let ctx = ui.ctx();
             let theme = Theme::current(ctx);
             let tokens = if ctx.theme() == egui::Theme::Dark {
@@ -64,27 +96,54 @@ impl Gallery {
         });
     }
 
-    pub(super) fn actions(&mut self, ui: &mut Ui) {
-        Card::new("Button").show(ui, |ui| {
+    fn buttons(&mut self, ui: &mut Ui) {
+        example(ui, "Variants", |ui| {
             ui.horizontal_wrapped(|ui| {
-                for &(name, variant) in VARIANTS {
-                    if ui.add(Button::new(name).variant(variant)).clicked() {
+                for &(label, variant) in VARIANTS {
+                    if ui.add(Button::new(label).variant(variant)).clicked() {
                         self.clicks += 1;
                     }
                 }
             });
+            ui.label(format!("Clicks: {}", self.clicks));
+        });
+        example(ui, "Sizes, icon and disabled state", |ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.add(Button::new("Small").size(Size::Small));
+                ui.add(Button::new("Default"));
                 ui.add(Button::new("Large").size(Size::Large));
                 ui.add(Button::icon("Confirm", Icon::Check));
                 ui.add_enabled(false, Button::new("Disabled"));
             });
-            ui.label(format!("Variant activations: {}", self.clicks));
         });
     }
 
-    pub(super) fn forms(&mut self, ui: &mut Ui) {
-        Card::new("Profile form").show(ui, |ui| {
+    fn inputs(&mut self, ui: &mut Ui) {
+        example(ui, "Editable and disabled", |ui| {
+            ui.add(Input::new("Display name", &mut self.input_example).placeholder("Ada Lovelace"));
+            let mut disabled = "ada@example.com".to_owned();
+            ui.add_enabled(false, Input::new("Account email", &mut disabled));
+        });
+    }
+
+    fn textareas(&mut self, ui: &mut Ui) {
+        example(ui, "Multiline and disabled", |ui| {
+            ui.add(Textarea::new("Notes", &mut self.textarea_example).placeholder("Add a note"));
+            let mut disabled = "This note is locked.".to_owned();
+            ui.add_enabled(false, Textarea::new("Archived note", &mut disabled));
+        });
+    }
+
+    fn labels(&mut self, ui: &mut Ui) {
+        example(ui, "Label associated with a field", |ui| {
+            let label = ui.add(Label::new("Workspace name"));
+            ui.add(Input::unlabelled(&mut self.label_example).placeholder("Studio"))
+                .labelled_by(label.id);
+        });
+    }
+
+    fn form_fields(&mut self, ui: &mut Ui) {
+        example(ui, "Labels, validation and disabled fields", |ui| {
             FormField::new("Name")
                 .description("Shown on your profile.")
                 .show(ui, |ui| {
@@ -98,27 +157,18 @@ impl Gallery {
                 .show(ui, |ui| {
                     ui.add(Input::unlabelled(&mut self.email).placeholder("name@example.com"))
                 });
-            FormField::new("Notes")
-                .description("Add details that help others understand your profile.")
-                .show(ui, |ui| {
-                    ui.add(Textarea::unlabelled(&mut self.notes).placeholder("Add a note"))
-                });
             FormField::new("Account plan")
-                .description("This setting is managed by your administrator.")
+                .description("Managed by your administrator.")
                 .enabled(false)
                 .show(ui, |ui| {
                     let mut plan = 0;
                     ui.add(Select::unlabelled(&mut plan, &["Personal"]))
                 });
         });
-        ui.add_space(12.0);
-        Card::new("Selection controls").show(ui, |ui| {
-            ui.add(Checkbox::new("Weekly summary", &mut self.subscribed));
-            ui.add(Switch::new(
-                "Desktop notifications",
-                &mut self.notifications,
-            ));
-            RadioGroup::new("Density", &mut self.density, &["Comfortable", "Compact"]).show(ui);
+    }
+
+    fn selects(&mut self, ui: &mut Ui) {
+        example(ui, "Grouped options and popup placement", |ui| {
             ui.add(Switch::new(
                 "Align item with trigger",
                 &mut self.align_select_item,
@@ -129,16 +179,47 @@ impl Gallery {
                 SelectPosition::Popper
             };
             ui.add(
-                Select::new(
-                    "Fruit",
-                    &mut self.fruit,
-                    &["Apple", "Banana", "Blueberry", "Grapes", "Pineapple"],
-                )
-                .placeholder("Select a fruit")
-                .group_label("Fruits")
-                .width(192.0)
-                .position(position),
+                Select::new("Fruit", &mut self.fruit, FRUITS)
+                    .placeholder("Select a fruit")
+                    .group_label("Fruits")
+                    .width(192.0)
+                    .position(position),
             );
+        });
+        example(ui, "Disabled", |ui| {
+            let mut fruit = 1;
+            ui.add_enabled(false, Select::new("Fruit", &mut fruit, FRUITS).width(192.0));
+        });
+    }
+
+    fn checkboxes(&mut self, ui: &mut Ui) {
+        example(ui, "Interactive and disabled", |ui| {
+            ui.add(Checkbox::new("Weekly summary", &mut self.subscribed));
+            ui.add_enabled(
+                false,
+                Checkbox::new("Required by your workspace", &mut true),
+            );
+        });
+    }
+
+    fn switches(&mut self, ui: &mut Ui) {
+        example(ui, "Interactive and disabled", |ui| {
+            ui.add(Switch::new(
+                "Desktop notifications",
+                &mut self.notifications,
+            ));
+            ui.add_enabled(false, Switch::new("Managed by your workspace", &mut false));
+        });
+    }
+
+    fn radios(&mut self, ui: &mut Ui) {
+        example(ui, "Single selection", |ui| {
+            RadioGroup::new("Density", &mut self.density, &["Comfortable", "Compact"]).show(ui);
+        });
+    }
+
+    fn sliders(&mut self, ui: &mut Ui) {
+        example(ui, "Stepped and disabled", |ui| {
             ui.add(
                 Slider::new("Volume", &mut self.amount, 0.0..=100.0)
                     .width(320.0)
@@ -148,13 +229,44 @@ impl Gallery {
             let mut disabled_amount = 50.0;
             ui.add_enabled(
                 false,
-                Slider::new("Disabled volume", &mut disabled_amount, 0.0..=100.0).width(320.0),
+                Slider::new("Locked volume", &mut disabled_amount, 0.0..=100.0).width(320.0),
             );
         });
     }
 
-    pub(super) fn feedback(&self, ui: &mut Ui) {
-        Card::new("Badge").show(ui, |ui| {
+    fn avatars(&self, ui: &mut Ui) {
+        example(ui, "Initials, photo and status", |ui| {
+            let row = egui::vec2(ui.available_width(), 40.0);
+            let layout = egui::Layout::left_to_right(egui::Align::Center).with_main_wrap(true);
+            ui.allocate_ui_with_layout(row, layout, |ui| {
+                ui.add(Avatar::new("LC").alt("Leo Chen").size(AvatarSize::Small));
+                let mut avatar = Avatar::new("SR").alt("Sofía Reyes");
+                if let Some(photo) = &self.avatar_photo {
+                    avatar = avatar.image(photo);
+                }
+                ui.add(avatar);
+                ui.add(
+                    Avatar::new("MK")
+                        .alt("Mina Kim")
+                        .size(AvatarSize::Large)
+                        .badge(egui::Color32::from_rgb(34, 197, 94), "Online"),
+                );
+            });
+        });
+    }
+
+    fn cards(&self, ui: &mut Ui) {
+        Card::new("Workspace plan")
+            .description("Manage the subscription for your team.")
+            .show(ui, |ui| {
+                ui.set_min_width(ui.available_width());
+                ui.add_space(8.0);
+                ui.add(Badge::new("Personal").variant(Variant::Secondary));
+            });
+    }
+
+    fn badges(&self, ui: &mut Ui) {
+        example(ui, "Variants", |ui| {
             ui.horizontal_wrapped(|ui| {
                 for (name, variant) in [
                     ("Badge", Variant::Default),
@@ -170,26 +282,40 @@ impl Gallery {
                 ui.add(Badge::new("Link").variant(Variant::Link));
             });
         });
-        ui.add_space(12.0);
-        ui.add(
-            Alert::new(
-                "Settings saved",
-                "Your preferences will be used the next time you open the gallery.",
-            )
-            .icon(Icon::CircleCheck),
-        );
-        ui.add(
-            Alert::new(
-                "Payment failed",
-                "Your payment could not be processed. Please check your payment method and try again.",
-            )
-            .destructive(true)
-            .icon(Icon::CircleAlert),
-        );
     }
 
-    pub(super) fn overlays(&mut self, ui: &mut Ui) {
-        Card::new("Dialog and tooltip").show(ui, |ui| {
+    fn alerts(&self, ui: &mut Ui) {
+        example(ui, "Default and destructive", |ui| {
+            ui.add(
+                Alert::new("Settings saved", "Your preferences have been updated.")
+                    .icon(Icon::CircleCheck),
+            );
+            ui.add_space(8.0);
+            ui.add(
+                Alert::new("Payment failed", "Check your payment method and try again.")
+                    .destructive(true)
+                    .icon(Icon::CircleAlert),
+            );
+        });
+    }
+
+    fn tabs(&mut self, ui: &mut Ui) {
+        example(ui, "Profile settings", |ui| {
+            Tabs::new(&mut self.tabs_example, &["Profile", "Notifications"]).show(ui);
+            ui.add_space(8.0);
+            if self.tabs_example == 0 {
+                ui.add(Input::new("Name", &mut self.name).placeholder("Your name"));
+            } else {
+                ui.add(Switch::new(
+                    "Desktop notifications",
+                    &mut self.notifications,
+                ));
+            }
+        });
+    }
+
+    fn tooltips(&self, ui: &mut Ui) {
+        example(ui, "Placement", |ui| {
             ui.horizontal_wrapped(|ui| {
                 for (label, side) in [
                     ("Left", TooltipSide::Left),
@@ -201,8 +327,13 @@ impl Gallery {
                     Tooltip::show_at(&anchor, side, |ui| ui.label("Add to library"));
                 }
             });
+        });
+    }
+
+    fn dialogs(&mut self, ui: &mut Ui) {
+        example(ui, "Edit profile", |ui| {
+            ui.label(format!("{} · {}", self.profile.name, self.profile.username));
             let anchor = ui.add(Button::new("Open dialog"));
-            Tooltip::show(&anchor, |ui| ui.label("Open the profile editor"));
             if anchor.clicked() {
                 self.profile_draft = self.profile.clone();
                 self.dialog_open = true;

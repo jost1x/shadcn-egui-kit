@@ -1,26 +1,37 @@
 use eframe::egui::{self, Ui};
-use shadcn_egui_kit::Tabs;
+use shadcn_egui_kit::{Button, Sidebar, SidebarRegion, SidebarState, Variant};
 
+mod catalog;
 mod preferences;
 mod sections;
+mod sidebar_demo;
 
+use catalog::{Page, chrome_frame};
 use preferences::Preferences;
-
-const SECTIONS: &[&str] = &["Overview", "Actions", "Forms", "Feedback", "Overlays"];
+use sidebar_demo::SidebarDemo;
 
 #[derive(Default)]
 struct Gallery {
     preferences: Preferences,
-    section: usize,
-    tab: usize,
+    page: Page,
+    catalog: SidebarState,
+    sidebar_demo: SidebarDemo,
+    show_theme: bool,
+    tabs_example: usize,
+    overview_tab: usize,
+    overview_saved: bool,
     name: String,
     notes: String,
     email: String,
+    input_example: String,
+    label_example: String,
+    textarea_example: String,
     subscribed: bool,
     notifications: bool,
     density: usize,
     fruit: usize,
     align_select_item: bool,
+    avatar_photo: Option<egui::TextureHandle>,
     amount: f32,
     clicks: u32,
     dialog_open: bool,
@@ -48,8 +59,23 @@ impl Gallery {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let preferences = Preferences::load(cc.storage);
         preferences.apply(&cc.egui_ctx);
+        let avatar_photo =
+            eframe::icon_data::from_png_bytes(include_bytes!("../assets/avatar-demo.png"))
+                .ok()
+                .map(|photo| {
+                    cc.egui_ctx.load_texture(
+                        "gallery-avatar",
+                        egui::ColorImage::from_rgba_unmultiplied(
+                            [photo.width as usize, photo.height as usize],
+                            &photo.rgba,
+                        ),
+                        egui::TextureOptions::LINEAR,
+                    )
+                });
         Self {
             preferences,
+            avatar_photo,
+            email: "alex@".into(),
             fruit: usize::MAX,
             align_select_item: true,
             amount: 45.0,
@@ -60,25 +86,61 @@ impl Gallery {
 
 impl eframe::App for Gallery {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
-        egui::CentralPanel::default().show(ui, |ui| {
-            egui::ScrollArea::vertical().show(ui, |ui| {
-                ui.set_max_width(960.0);
-                ui.add_space(12.0);
-                ui.heading("shadcn-egui-kit");
-                ui.label("Nova component gallery");
-                ui.add_space(12.0);
-                self.preferences.show(ui);
-                ui.separator();
-                Tabs::new(&mut self.section, SECTIONS).show(ui);
-                ui.add_space(12.0);
-                match self.section {
-                    1 => self.actions(ui),
-                    2 => self.forms(ui),
-                    3 => self.feedback(ui),
-                    4 => self.overlays(ui),
-                    _ => self.overview(ui),
+        let frame = chrome_frame(ui);
+        let catalog = Sidebar::new(egui::Id::unique("gallery-catalog")).width(184.0);
+        if self.page != Page::Sidebar || self.catalog.is_drawer_open() {
+            catalog.handle_shortcut(ui, &mut self.catalog);
+        }
+        egui::Panel::top("gallery-header")
+            .show_separator_line(false)
+            .frame(frame)
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    catalog.trigger(ui, &mut self.catalog);
+                    ui.heading("shadcn-egui-kit");
+                    if ui
+                        .add(Button::new("Theme settings").variant(if self.show_theme {
+                            Variant::Secondary
+                        } else {
+                            Variant::Outline
+                        }))
+                        .clicked()
+                    {
+                        self.show_theme = !self.show_theme;
+                    }
+                });
+                if self.show_theme {
+                    ui.add_space(8.0);
+                    self.preferences.show(ui);
                 }
             });
+
+        catalog.show(ui, &mut self.catalog, |ui, view, region| {
+            if region == SidebarRegion::Content {
+                self.page.sidebar(ui, view);
+            }
+        });
+
+        egui::CentralPanel::default().show(ui, |ui| {
+            egui::ScrollArea::vertical()
+                .id_salt(self.page)
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    ui.vertical_centered(|ui| {
+                        let width = ui.available_width().min(720.0);
+                        ui.allocate_ui_with_layout(
+                            egui::vec2(width, 0.0),
+                            egui::Layout::top_down(egui::Align::Min),
+                            |ui| {
+                                ui.add_space(12.0);
+                                ui.heading(self.page.title());
+                                ui.add_space(12.0);
+                                self.show_examples(ui);
+                                ui.add_space(12.0);
+                            },
+                        );
+                    });
+                });
         });
     }
 
