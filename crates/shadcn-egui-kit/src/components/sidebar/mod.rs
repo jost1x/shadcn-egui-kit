@@ -3,14 +3,14 @@ mod menu;
 pub use menu::{SidebarAction, SidebarGroup, SidebarMenuItem, SidebarMenuResponse};
 
 use egui::{
-    Align, Align2, Frame, Id, Key, Layout, Margin, Modal, Modifiers, Panel, Rect, Response,
-    ScrollArea, Shadow, Stroke, Ui, UiBuilder, Vec2, vec2,
+    Align, Frame, Id, Key, Layout, Margin, Modifiers, Panel, Rect, Response, ScrollArea, Shadow,
+    Stroke, Ui, UiBuilder, vec2,
 };
 use std::ops::RangeInclusive;
 
 use crate::Theme;
 
-use super::{Button, Icon, Variant};
+use super::{Button, Icon, Sheet, SheetSide, SheetState, Variant, sheet::close_button};
 
 const INSET_MARGIN: i8 = 8;
 const INSET_SIDE_MARGIN: i8 = 4;
@@ -48,9 +48,7 @@ pub enum SidebarCollapse {
 #[derive(Clone, Debug)]
 pub struct SidebarState {
     open: bool,
-    drawer_open: bool,
-    drawer_needs_focus: bool,
-    drawer_was_visible: bool,
+    drawer: SheetState,
     trigger: Option<Id>,
     width: Option<f32>,
     drag_start_width: Option<f32>,
@@ -66,9 +64,7 @@ impl SidebarState {
     pub fn new(open: bool) -> Self {
         Self {
             open,
-            drawer_open: false,
-            drawer_needs_focus: false,
-            drawer_was_visible: false,
+            drawer: SheetState::default(),
             trigger: None,
             width: None,
             drag_start_width: None,
@@ -84,14 +80,11 @@ impl SidebarState {
     }
 
     pub fn is_drawer_open(&self) -> bool {
-        self.drawer_open
+        self.drawer.is_open()
     }
 
     pub fn set_drawer_open(&mut self, open: bool) {
-        if open != self.drawer_open {
-            self.drawer_needs_focus = open;
-            self.drawer_open = open;
-        }
+        self.drawer.set_open(open);
     }
 }
 
@@ -237,7 +230,7 @@ impl Sidebar {
         let drawer = self.is_drawer(ui);
         let enabled = drawer || self.collapse != SidebarCollapse::None;
         let open = if drawer {
-            state.drawer_open
+            state.is_drawer_open()
         } else {
             state.open || !enabled
         };
@@ -255,7 +248,7 @@ impl Sidebar {
         }
         ui.ctx().accesskit_node_builder(response.id, |node| {
             node.set_expanded(if drawer {
-                state.drawer_open
+                state.is_drawer_open()
             } else {
                 state.open || !enabled
             })
@@ -279,7 +272,7 @@ impl Sidebar {
         }
 
         state.set_drawer_open(false);
-        Self::finish_drawer(ui, state);
+        state.drawer.finish(ui.ctx(), state.trigger);
         let icon_only = self.collapse == SidebarCollapse::Icon && !state.open;
         let frame = self.frame(ui, false);
         let bounds = ui.available_rect_before_wrap();
@@ -455,46 +448,21 @@ impl Sidebar {
         state: &mut SidebarState,
         render: &mut impl FnMut(&mut Ui, SidebarView, SidebarRegion),
     ) {
-        let id = ui.make_persistent_id(self.id).with("drawer");
-        let openness = ui.ctx().animate_bool_with_time(
-            id.with("slide"),
-            state.drawer_open,
-            self.animation_duration,
-        );
-        if openness <= 0.0 {
-            Self::finish_drawer(ui, state);
-            return;
+        let mut sheet = Sheet::new(ui.make_persistent_id(self.id).with("drawer"), "Sidebar")
+            .size(self.drawer_width)
+            .animation_duration(self.animation_duration)
+            .side(match self.side {
+                SidebarSide::Left => SheetSide::Left,
+                SidebarSide::Right => SheetSide::Right,
+            });
+        if let Some(trigger) = state.trigger {
+            sheet = sheet.return_focus_to(trigger);
         }
-        state.drawer_was_visible = true;
-        let bounds = ui.ctx().content_rect();
-        let width = self.drawer_width.min((bounds.width() - 24.0).max(1.0));
-        let offset = width * (1.0 - openness);
-        let (align, slide_x) = match self.side {
-            SidebarSide::Left => (Align2::LEFT_TOP, -offset),
-            SidebarSide::Right => (Align2::RIGHT_TOP, offset),
-        };
-        let area = Modal::default_area(id)
-            .accessible_name("Sidebar")
-            .constrain(false)
-            .fade_in(false)
-            .anchor(align, vec2(slide_x, 0.0));
-        let frame = self.frame(ui, true);
-        let modal = Modal::new(id)
-            .area(area)
-            .frame(frame)
-            .backdrop_color(egui::Color32::from_black_alpha(
-                (100.0 * openness).round() as u8
-            ))
-            .show(ui.ctx(), |ui| {
-                let size =
-                    (vec2(width, bounds.height()) - frame.total_margin().sum()).max(Vec2::ZERO);
-                ui.set_max_size(size);
-                ui.set_min_size(size);
-                if !state.drawer_open {
-                    let opacity = ui.opacity();
-                    ui.disable();
-                    ui.set_opacity(opacity);
-                }
+        sheet.show_surface(
+            ui.ctx(),
+            &mut state.drawer,
+            self.frame(ui, true),
+            |ui, opening| {
                 self.contents(
                     ui,
                     SidebarView {
@@ -504,31 +472,13 @@ impl Sidebar {
                     },
                     &mut |ui, view, region| {
                         if region == SidebarRegion::Header {
-                            let close = ui.add(Button::icon("Close sidebar", Icon::X));
-                            if state.drawer_needs_focus && !ui.is_sizing_pass() {
-                                close.request_focus();
-                                state.drawer_needs_focus = false;
-                            }
-                            if close.clicked() {
-                                ui.close();
-                            }
+                            close_button(ui, opening);
                         }
                         render(ui, view, region);
                     },
                 );
-            });
-        if state.drawer_open && modal.should_close() {
-            state.set_drawer_open(false);
-            ui.ctx().request_repaint();
-        }
-    }
-
-    fn finish_drawer(ui: &Ui, state: &mut SidebarState) {
-        if std::mem::take(&mut state.drawer_was_visible)
-            && let Some(trigger) = state.trigger
-        {
-            ui.memory_mut(|memory| memory.request_focus(trigger));
-        }
+            },
+        );
     }
 
     fn contents(
@@ -809,7 +759,7 @@ impl SidebarView {
             egui::pos2(x, row.center().y)
         };
         ui.painter()
-            .rect_filled(Rect::from_center_size(center, Vec2::splat(14.0)), 4, color);
+            .rect_filled(Rect::from_center_size(center, vec2(14.0, 14.0)), 4, color);
         if !self.icon_only {
             let width = (row.width() - 36.0).clamp(0.0, 100.0);
             let x = if self.rtl {
