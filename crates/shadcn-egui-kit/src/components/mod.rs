@@ -25,7 +25,7 @@ pub use dialog::Dialog;
 pub use form_field::FormField;
 pub use icon::Icon;
 pub use label::Label;
-pub use select::Select;
+pub use select::{Select, SelectPosition};
 pub use slider::Slider;
 pub use text_field::{Input, TextField, Textarea};
 pub use tooltip::{Tooltip, TooltipSide};

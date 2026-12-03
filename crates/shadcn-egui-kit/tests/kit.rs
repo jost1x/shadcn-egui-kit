@@ -244,15 +244,15 @@ fn nova_snapshots() {
 
 #[cfg(all(target_os = "linux", feature = "snapshots"))]
 #[test]
-fn selected_option_uses_the_selection_foreground() {
+fn selected_option_has_a_check_without_a_selection_fill() {
     for mode in [egui::Theme::Light, egui::Theme::Dark] {
         let theme = Theme::default();
         let tokens = match mode {
             egui::Theme::Light => &theme.light,
             egui::Theme::Dark => &theme.dark,
         };
-        let foreground = tokens.primary_foreground.to_srgba_unmultiplied();
-        let background = tokens.primary.to_srgba_unmultiplied();
+        let foreground = tokens.popover_foreground.to_srgba_unmultiplied();
+        let background = tokens.popover.to_srgba_unmultiplied();
         let mut selected = 1;
         let mut harness = Harness::builder()
             .with_size([240.0, 230.0])
@@ -267,7 +267,13 @@ fn selected_option_uses_the_selection_foreground() {
             });
         harness.get_by_label("Mode").click();
         harness.run();
-        let rect = harness.get_by_label("Light").rect().shrink(4.0);
+        harness.get_by_label("Dark").hover();
+        harness.run();
+        let row = harness.get_by_label("Light").rect();
+        let rect = egui::Rect::from_center_size(
+            egui::pos2(row.right() - 16.0, row.center().y),
+            egui::vec2(14.0, 14.0),
+        );
         let image = harness.render().expect("render dropdown");
         let mut pixels = image.enumerate_pixels().filter_map(|(x, y, pixel)| {
             rect.contains(egui::pos2(x as f32 + 0.5, y as f32 + 0.5))
@@ -276,7 +282,7 @@ fn selected_option_uses_the_selection_foreground() {
         assert!(pixels.clone().any(|pixel| pixel == background), "{mode:?}");
         assert!(
             pixels.any(|pixel| pixel == foreground),
-            "selected label must use the selection foreground in {mode:?}"
+            "check must use the popover foreground in {mode:?}"
         );
     }
 }
