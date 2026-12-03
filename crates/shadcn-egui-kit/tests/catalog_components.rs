@@ -158,6 +158,81 @@ fn combobox_multiple_adds_and_removes_chips() {
 }
 
 #[test]
+fn combobox_multiple_keeps_three_chips_and_the_editor_on_one_row() {
+    for rtl in [false, true] {
+        let mut h = Harness::builder().with_context_setup(setup).build_ui_state(
+            move |ui, selected: &mut BTreeSet<usize>| {
+                ui.add(
+                    Combobox::multiple("Frameworks", selected, &["Next.js", "Nuxt.js", "Remix"])
+                        .width(320.0)
+                        .rtl(rtl),
+                );
+            },
+            BTreeSet::from([0, 1, 2]),
+        );
+        let editor = h.get_by_label("Frameworks").rect();
+        let first = h.get_by_label("Remove Next.js").rect();
+        let last = h.get_by_label("Remove Remix").rect();
+        assert!(
+            (last.center().y - editor.center().y).abs() <= 2.0,
+            "{rtl}: {last:?}, {editor:?}"
+        );
+        assert!((first.center().y - last.center().y).abs() <= 1.0);
+        if rtl {
+            assert!(editor.right() <= last.left());
+        } else {
+            assert!(editor.left() >= last.right());
+        }
+        h.get_by_label("Frameworks").click();
+        h.run();
+        h.get_by_label("Frameworks").type_text("zzz");
+        h.run();
+        h.get_by_label("No items found.");
+        assert_eq!(h.state().len(), 3);
+    }
+}
+
+#[test]
+fn combobox_multiple_wraps_the_last_chip_and_search_together() {
+    for rtl in [false, true] {
+        let mut h = Harness::builder().with_context_setup(setup).build_ui_state(
+            move |ui, selected: &mut BTreeSet<usize>| {
+                ui.add(
+                    Combobox::multiple(
+                        "Frameworks",
+                        selected,
+                        &["Next.js", "Nuxt.js", "SvelteKit", "Remix", "Astro"],
+                    )
+                    .width(320.0)
+                    .rtl(rtl),
+                );
+            },
+            BTreeSet::from([0, 1, 2, 3, 4]),
+        );
+        let first = h.get_by_label("Remove Next.js").rect();
+        let fourth = h.get_by_label("Remove Remix").rect();
+        let last = h.get_by_label("Remove Astro").rect();
+        let editor = h.get_by_label("Frameworks").rect();
+        assert!((first.center().y - fourth.center().y).abs() <= 2.0);
+        assert!(last.top() >= fourth.bottom(), "{rtl}: {fourth:?}, {last:?}");
+        assert!(
+            (last.center().y - editor.center().y).abs() <= 2.0,
+            "{rtl}: {last:?}, {editor:?}"
+        );
+        if rtl {
+            assert!(editor.right() <= last.left());
+        } else {
+            assert!(editor.left() >= last.right());
+        }
+        h.get_by_label("Frameworks").click();
+        h.run();
+        h.get_by_label("Frameworks").type_text("zzz");
+        h.run();
+        assert!(h.get_by_label("No items found.").rect().top() >= editor.bottom() + 4.0);
+    }
+}
+
+#[test]
 fn combobox_popup_filters_custom_items_and_keeps_groups() {
     let mut h = Harness::builder().with_context_setup(setup).build_ui_state(
         |ui, selected| {
