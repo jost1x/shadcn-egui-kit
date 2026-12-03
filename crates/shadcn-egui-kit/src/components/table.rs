@@ -70,9 +70,46 @@ impl<'a> Table<'a> {
         ui: &mut Ui,
         rows: &[K],
         sort: &mut Option<TableSort>,
+        selected: Option<&mut BTreeSet<K>>,
+        cell_body: impl FnMut(&mut Ui, &K, usize),
+    ) -> TableResponse {
+        self.show_inner(
+            ui,
+            rows,
+            sort,
+            selected,
+            cell_body,
+            None::<fn(&K, &Response)>,
+        )
+    }
+
+    /// Like `show`, with a focusable response for each body row. Attach context menus here.
+    pub fn show_with_rows<K: Clone + Ord + Hash + std::fmt::Debug>(
+        self,
+        ui: &mut Ui,
+        rows: &[K],
+        sort: &mut Option<TableSort>,
+        selected: Option<&mut BTreeSet<K>>,
+        cell_body: impl FnMut(&mut Ui, &K, usize),
+        on_row: impl FnMut(&K, &Response),
+    ) -> TableResponse {
+        self.show_inner(ui, rows, sort, selected, cell_body, Some(on_row))
+    }
+
+    fn show_inner<K: Clone + Ord + Hash + std::fmt::Debug>(
+        self,
+        ui: &mut Ui,
+        rows: &[K],
+        sort: &mut Option<TableSort>,
         mut selected: Option<&mut BTreeSet<K>>,
         mut cell_body: impl FnMut(&mut Ui, &K, usize),
+        mut on_row: Option<impl FnMut(&K, &Response)>,
     ) -> TableResponse {
+        let row_sense = if on_row.is_some() {
+            egui::Sense::focusable_noninteractive()
+        } else {
+            egui::Sense::hover()
+        };
         let theme = Theme::current(ui.ctx());
         let tokens = theme.tokens(ui.ctx());
         let selection_width = if selected.is_some() { 42.0 } else { 0.0 };
@@ -90,7 +127,7 @@ impl<'a> Table<'a> {
                     ui.set_min_width(total);
                     ui.spacing_mut().item_spacing.y = 0.0;
                     Frame::NONE.fill(tokens.muted).show(ui, |ui| {
-                        row(ui, "header", |ui| {
+                        row(ui, "header", egui::Sense::hover(), |ui| {
                             if let Some(selection) = selected.as_deref_mut() {
                                 cell(ui, selection_width, Role::ColumnHeader, |ui| {
                                     let count =
@@ -180,37 +217,43 @@ impl<'a> Table<'a> {
                         } else {
                             egui::Color32::TRANSPARENT
                         };
-                        Frame::NONE.fill(fill).show(ui, |ui| {
-                            row(ui, self.id.with(key), |ui| {
-                                if let Some(selection) = selected.as_deref_mut() {
-                                    cell(ui, selection_width, Role::Cell, |ui| {
-                                        let mut checked = checked;
-                                        let response = ui.checkbox(&mut checked, "");
-                                        response.widget_info(|| {
-                                            WidgetInfo::selected(
-                                                Role::CheckBox,
-                                                response.enabled(),
-                                                checked,
-                                                format!("Select row {}", index + 1),
-                                            )
-                                        });
-                                        if response.changed() {
-                                            if checked {
-                                                selection.insert(key.clone());
-                                            } else {
-                                                selection.remove(key);
+                        let response = Frame::NONE
+                            .fill(fill)
+                            .show(ui, |ui| {
+                                row(ui, self.id.with(key), row_sense, |ui| {
+                                    if let Some(selection) = selected.as_deref_mut() {
+                                        cell(ui, selection_width, Role::Cell, |ui| {
+                                            let mut checked = checked;
+                                            let response = ui.checkbox(&mut checked, "");
+                                            response.widget_info(|| {
+                                                WidgetInfo::selected(
+                                                    Role::CheckBox,
+                                                    response.enabled(),
+                                                    checked,
+                                                    format!("Select row {}", index + 1),
+                                                )
+                                            });
+                                            if response.changed() {
+                                                if checked {
+                                                    selection.insert(key.clone());
+                                                } else {
+                                                    selection.remove(key);
+                                                }
+                                                selection_changed = true;
                                             }
-                                            selection_changed = true;
-                                        }
-                                    });
-                                }
-                                for (index, column) in self.columns.iter().enumerate() {
-                                    cell(ui, column.width + extra, Role::Cell, |ui| {
-                                        cell_body(ui, key, index)
-                                    });
-                                }
-                            });
-                        });
+                                        });
+                                    }
+                                    for (index, column) in self.columns.iter().enumerate() {
+                                        cell(ui, column.width + extra, Role::Cell, |ui| {
+                                            cell_body(ui, key, index)
+                                        });
+                                    }
+                                })
+                            })
+                            .inner;
+                        if let Some(on_row) = &mut on_row {
+                            on_row(key, &response);
+                        }
                         line(ui, total, tokens.border);
                     }
                 },
@@ -225,17 +268,24 @@ impl<'a> Table<'a> {
     }
 }
 
-fn row(ui: &mut Ui, id_salt: impl egui::AsIdSalt, body: impl FnOnce(&mut Ui)) {
+fn row(
+    ui: &mut Ui,
+    id_salt: impl egui::AsIdSalt,
+    sense: egui::Sense,
+    body: impl FnOnce(&mut Ui),
+) -> Response {
     ui.scope_builder(
         UiBuilder::new()
             .id_salt(id_salt)
+            .sense(sense)
             .layout(Layout::left_to_right(Align::Center))
             .accessibility_role(Role::Row),
         |ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
             body(ui);
         },
-    );
+    )
+    .response
 }
 
 fn cell(ui: &mut Ui, width: f32, role: Role, body: impl FnOnce(&mut Ui)) {
