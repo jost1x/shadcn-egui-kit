@@ -212,7 +212,7 @@ fn nova_snapshots() {
         let mut text = String::new();
         let mut enabled = true;
         let mut harness = Harness::builder()
-            .with_size([350.0, 240.0])
+            .with_size([350.0, 252.0])
             .with_theme(if mode == ThemePreference::Light {
                 egui::Theme::Light
             } else {

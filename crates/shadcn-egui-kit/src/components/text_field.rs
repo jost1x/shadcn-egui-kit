@@ -1,11 +1,12 @@
-use egui::{Align2, Response, RichText, Ui, Widget, vec2};
+use egui::{Align2, Frame, Response, RichText, Stroke, StrokeKind, Ui, Widget, vec2};
 
 use crate::Theme;
 
-use super::{
-    Label,
-    appearance::{focus, invalid_border},
-};
+use super::{Label, appearance::invalid_border};
+
+const HALO_WIDTH: f32 = 3.0;
+// Leave one extra point for the antialiased edge at the clip boundary.
+const HALO_CLEARANCE: i8 = 4;
 
 /// Single or multiline editable text. Labels remain visible while typing.
 pub struct TextField<'a, const MULTILINE: bool> {
@@ -61,7 +62,47 @@ impl<const M: bool> Widget for TextField<'_, M> {
             } else {
                 egui::TextEdit::singleline(self.text).align(Align2::LEFT_CENTER)
             };
-            let mut r = ui.add(edit.hint_text(self.placeholder).min_size(vec2(0.0, 30.0)));
+            let radius = theme.radius();
+            let frame = Frame::NONE
+                .fill(ui.visuals().text_edit_bg_color())
+                .corner_radius(radius)
+                .inner_margin(ui.spacing().button_padding);
+            let mut r = Frame::NONE
+                .inner_margin(HALO_CLEARANCE)
+                .show(ui, |ui| {
+                    let field = ui.add(
+                        edit.frame(frame)
+                            .hint_text(self.placeholder)
+                            .min_size(vec2(0.0, 30.0)),
+                    );
+                    let invalid = ui.visuals().widgets.inactive.bg_stroke.color == t.destructive;
+                    let halo = if !field.enabled() {
+                        None
+                    } else if invalid {
+                        let alpha = if ui.visuals().dark_mode { 0.4 } else { 0.2 };
+                        Some((t.destructive, alpha))
+                    } else if field.has_focus() {
+                        Some((t.ring, 0.5))
+                    } else {
+                        None
+                    };
+                    let border = halo.map_or_else(
+                        || ui.style().interact(&field).bg_stroke,
+                        |(color, _)| Stroke::new(1.0, color),
+                    );
+                    ui.painter()
+                        .rect_stroke(field.rect, radius, border, StrokeKind::Inside);
+                    if let Some((color, alpha)) = halo {
+                        ui.painter().rect_stroke(
+                            field.rect,
+                            radius,
+                            Stroke::new(HALO_WIDTH, color.gamma_multiply(alpha)),
+                            StrokeKind::Outside,
+                        );
+                    }
+                    field
+                })
+                .inner;
             if let Some(label) = label {
                 r = r.labelled_by(label.id);
             }
@@ -72,7 +113,6 @@ impl<const M: bool> Widget for TextField<'_, M> {
                     node.set_described_by(vec![error.id.accesskit_id()]);
                 });
             }
-            focus(ui, &r, t, theme.radius());
             r
         })
         .inner

@@ -68,7 +68,7 @@ fn close_and_footer_align_to_the_right_of_the_form() {
     let cancel = harness.get_by_label("Cancel").rect();
 
     assert!(close.bottom() < name.top());
-    assert!((close.right() - name.right()).abs() < 4.0);
+    assert!((close.right() - name.right() - 4.0).abs() < 1.0);
     assert!(username.bottom() < save.top());
     assert!((save.right() - close.right()).abs() < 4.0);
     assert!(cancel.right() < save.left());
