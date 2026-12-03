@@ -538,10 +538,17 @@ impl Widget for Combobox<'_> {
         } else {
             (leading, trailing)
         };
-        let fill = if ui.visuals().dark_mode {
-            t.input.gamma_multiply(0.3)
+        let dark = ui.visuals().dark_mode;
+        let (fill, resting_border) = if dark && multiple {
+            // Match the chips field on Nova's dark canvas even inside a lighter card.
+            (
+                t.background.blend(t.input.gamma_multiply(0.3)),
+                t.background.blend(t.input),
+            )
+        } else if dark {
+            (t.input.gamma_multiply(0.3), t.input)
         } else {
-            egui::Color32::TRANSPARENT
+            (egui::Color32::TRANSPARENT, t.input)
         };
         let width = self.width.min((ui.available_width() - 8.0).max(1.0));
         let mut removed = None;
@@ -615,7 +622,7 @@ impl Widget for Combobox<'_> {
                 } else if focused {
                     t.ring
                 } else {
-                    t.input
+                    resting_border
                 };
                 ui.painter().rect_stroke(
                     rect,
@@ -625,7 +632,7 @@ impl Widget for Combobox<'_> {
                 );
                 if focused || (self.invalid && edit.enabled()) {
                     let alpha = if self.invalid {
-                        if ui.visuals().dark_mode { 0.4 } else { 0.2 }
+                        if dark { 0.4 } else { 0.2 }
                     } else {
                         0.5
                     };
