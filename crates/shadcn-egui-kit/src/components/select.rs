@@ -138,16 +138,23 @@ impl Widget for Select<'_> {
         if !response.enabled() && was_open {
             Popup::close_id(ui.ctx(), popup_id);
         }
+        let opening = response.enabled() && (was_open != response.clicked());
+        let opacity = ui.ctx().animate_bool_with_time_and_easing(
+            popup_id.with("fade"),
+            opening,
+            0.16,
+            egui::emath::easing::sin_out,
+        );
         let frame = Frame::NONE
             .inner_margin(MENU_PADDING)
             .corner_radius(radius)
-            .fill(t.popover)
-            .stroke(Stroke::new(1.0, t.border))
+            .fill(t.popover.gamma_multiply(opacity))
+            .stroke(Stroke::new(1.0, t.border.gamma_multiply(opacity)))
             .shadow(Shadow {
                 offset: [0, 2],
                 blur: 5,
                 spread: 0,
-                color: Color32::from_black_alpha(35),
+                color: Color32::from_black_alpha(35).gamma_multiply(opacity),
             });
         let mut popup = Popup::menu(&response)
             .id(popup_id)
@@ -182,9 +189,17 @@ impl Widget for Select<'_> {
                     .gap(0.0);
                 initial_scroll = (!was_open).then_some(offset);
             }
+        } else if opacity < 1.0 {
+            // Choose the side at the final gap so the animation cannot flip it mid-flight.
+            let side = popup.get_best_align();
+            popup = popup
+                .align(side)
+                .align_alternatives(&[])
+                .gap(1.0 + 3.0 * opacity);
         }
 
         let result = popup.show(|ui| {
+            ui.multiply_opacity(opacity);
             ui.spacing_mut().item_spacing.y = 0.0;
             let keyboard_id = popup_id.with("keyboard_highlight");
             let (navigating, pointer_moved) = ui.input(|input| {
