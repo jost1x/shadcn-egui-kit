@@ -32,7 +32,7 @@ impl Default for ComponentExamples {
             show_archived: false,
             popover_text: String::new(),
             combo_values: [usize::MAX; 8],
-            combo_multiple: BTreeSet::from([2]),
+            combo_multiple: BTreeSet::from([0, 1, 2, 3, 4]),
             combo_rtl: BTreeSet::from([0]),
             sheet: SheetState::default(),
             sheet_side: SheetSide::Right,
@@ -145,6 +145,15 @@ impl ComponentExamples {
         const FRAMEWORKS: &[&str] = &[
             "Astro", "Dioxus", "egui", "Iced", "Leptos", "React", "Slint", "Svelte", "Vue", "Yew",
         ];
+        const MULTIPLE_FRAMEWORKS: &[&str] = &[
+            "Next.js",
+            "Nuxt.js",
+            "SvelteKit",
+            "Remix",
+            "Astro",
+            "Dioxus",
+            "Leptos",
+        ];
         const LANGUAGES: &[&str] = &["العربية", "الإنجليزية", "الإسبانية", "الفرنسية"];
         const ZONES: &[ComboboxItem<'_>] = &[
             ComboboxItem::new("Santiago").group("Americas"),
@@ -189,9 +198,13 @@ impl ComponentExamples {
             ui.horizontal_wrapped(|ui| {
                 ui.vertical(|ui| {
                     ui.add(
-                        Combobox::multiple("Frameworks", &mut self.combo_multiple, FRAMEWORKS)
-                            .placeholder("Add a framework")
-                            .width(320.0),
+                        Combobox::multiple(
+                            "Frameworks",
+                            &mut self.combo_multiple,
+                            MULTIPLE_FRAMEWORKS,
+                        )
+                        .placeholder("Add a framework")
+                        .width(320.0),
                     );
                 });
                 ui.vertical(|ui| {
