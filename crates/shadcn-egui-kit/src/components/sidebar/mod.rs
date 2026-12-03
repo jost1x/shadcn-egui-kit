@@ -32,7 +32,7 @@ pub enum SidebarVariant {
     Inset,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum SidebarCollapse {
     /// Slide off the edge.
     #[default]
@@ -50,6 +50,7 @@ pub struct SidebarState {
     open: bool,
     drawer_open: bool,
     drawer_needs_focus: bool,
+    drawer_was_visible: bool,
     trigger: Option<Id>,
     width: Option<f32>,
     drag_start_width: Option<f32>,
@@ -67,6 +68,7 @@ impl SidebarState {
             open,
             drawer_open: false,
             drawer_needs_focus: false,
+            drawer_was_visible: false,
             trigger: None,
             width: None,
             drag_start_width: None,
@@ -122,6 +124,7 @@ pub struct Sidebar {
     resize_range: Option<RangeInclusive<f32>>,
     rail: bool,
     rtl: bool,
+    animation_duration: f32,
 }
 
 impl Sidebar {
@@ -138,6 +141,7 @@ impl Sidebar {
             resize_range: None,
             rail: false,
             rtl: false,
+            animation_duration: 0.30,
         }
     }
 
@@ -196,6 +200,16 @@ impl Sidebar {
         self
     }
 
+    /// Duration in seconds for sidebar transitions. Set to zero to disable motion.
+    pub fn animation_duration(mut self, seconds: f32) -> Self {
+        self.animation_duration = if seconds.is_finite() {
+            seconds.max(0.0)
+        } else {
+            0.30
+        };
+        self
+    }
+
     pub fn is_drawer(&self, ui: &Ui) -> bool {
         ui.ctx().content_rect().width() < self.breakpoint
     }
@@ -214,11 +228,7 @@ impl Sidebar {
         if (self.is_drawer(ui) || self.collapse != SidebarCollapse::None)
             && ui.input_mut(|input| input.consume_key(Modifiers::COMMAND, Key::B))
         {
-            let closing_drawer = self.is_drawer(ui) && state.drawer_open;
             self.toggle(ui, state);
-            if closing_drawer && let Some(trigger) = state.trigger {
-                ui.memory_mut(|memory| memory.request_focus(trigger));
-            }
         }
     }
 
@@ -255,7 +265,7 @@ impl Sidebar {
     }
 
     /// Show sticky header and footer slots with a scrolling content slot between them.
-    /// Call `ui.close()` from a drawer item to dismiss the drawer.
+    /// To dismiss the drawer from a nested widget, call `ui.close_kind(egui::UiKind::Modal)`.
     pub fn show(
         &self,
         ui: &mut Ui,
@@ -269,12 +279,8 @@ impl Sidebar {
         }
 
         state.set_drawer_open(false);
+        Self::finish_drawer(ui, state);
         let icon_only = self.collapse == SidebarCollapse::Icon && !state.open;
-        let view = SidebarView {
-            icon_only,
-            drawer: false,
-            rtl: self.rtl,
-        };
         let frame = self.frame(ui, false);
         let bounds = ui.available_rect_before_wrap();
         let max = bounds.width().max(0.0);
@@ -282,15 +288,46 @@ impl Sidebar {
             .resize_range
             .as_ref()
             .map(|range| (*range.start()).min(max)..=(*range.end()).min(max));
-        let width = if icon_only {
-            self.icon_width + frame.outer_margin.sum().x + frame.stroke.width * 2.0
-        } else if let Some(range) = &resize_range {
+        let expanded_width = (if let Some(range) = &resize_range {
             state
                 .width
                 .unwrap_or(self.width)
                 .clamp(*range.start(), *range.end())
         } else {
             self.width
+        })
+        .min(max);
+        let duration = if state.drag_start_width.is_some() {
+            0.0
+        } else {
+            self.animation_duration
+        };
+        let openness = if self.collapse == SidebarCollapse::None {
+            1.0
+        } else {
+            ui.ctx().animate_bool_with_time_and_easing(
+                ui.make_persistent_id(self.id.with(self.collapse)),
+                state.open,
+                duration,
+                egui::emath::easing::sin_in_out,
+            )
+        };
+        let (width, show_icons) = if self.collapse == SidebarCollapse::Icon {
+            let compact_width =
+                self.icon_width + frame.outer_margin.sum().x + frame.stroke.width * 2.0;
+            (
+                egui::lerp(compact_width..=expanded_width, openness),
+                openness < 0.35,
+            )
+        } else if self.collapse == SidebarCollapse::Offcanvas {
+            (expanded_width * openness, false)
+        } else {
+            (expanded_width, false)
+        };
+        let view = SidebarView {
+            icon_only: show_icons,
+            drawer: false,
+            rtl: self.rtl,
         };
         let panel_id = if icon_only {
             self.id.with("icons")
@@ -304,16 +341,31 @@ impl Sidebar {
             .exact_size(width.min(max))
             .frame(frame);
 
-        let contents = |ui: &mut Ui| self.contents(ui, view, &mut render);
-        let response = if self.collapse == SidebarCollapse::Offcanvas {
-            panel.show_collapsible(ui, &mut state.open, contents)
-        } else {
-            Some(panel.show(ui, contents))
-        };
+        let visible = width > 0.0;
+        if visible {
+            panel.show(ui, |ui| {
+                if self.collapse == SidebarCollapse::Offcanvas && openness < 1.0 {
+                    let mut rect = ui.max_rect();
+                    let inner_width = (expanded_width - frame.total_margin().sum().x).max(0.0);
+                    match self.side {
+                        SidebarSide::Left => rect.min.x = rect.max.x - inner_width,
+                        SidebarSide::Right => rect.max.x = rect.min.x + inner_width,
+                    }
+                    let mut sliding = ui.new_child(UiBuilder::new().max_rect(rect));
+                    sliding.multiply_opacity(0.55 + 0.45 * openness);
+                    self.contents(&mut sliding, view, &mut render);
+                } else {
+                    if self.collapse == SidebarCollapse::Icon && !show_icons {
+                        ui.multiply_opacity(0.55 + 0.45 * openness);
+                    }
+                    self.contents(ui, view, &mut render);
+                }
+            });
+        }
         if self.variant == SidebarVariant::Inset {
             let pass = ui.ctx().cumulative_pass_nr();
             let id = self.inset_layout_id(ui);
-            ui.data_mut(|data| data.insert_temp(id, (pass, response.is_some())));
+            ui.data_mut(|data| data.insert_temp(id, (pass, visible)));
         }
         self.edge_handle(ui, state, bounds, frame.outer_margin, resize_range);
     }
@@ -403,51 +455,79 @@ impl Sidebar {
         state: &mut SidebarState,
         render: &mut impl FnMut(&mut Ui, SidebarView, SidebarRegion),
     ) {
-        if !state.drawer_open {
+        let id = ui.make_persistent_id(self.id).with("drawer");
+        let openness = ui.ctx().animate_bool_with_time(
+            id.with("slide"),
+            state.drawer_open,
+            self.animation_duration,
+        );
+        if openness <= 0.0 {
+            Self::finish_drawer(ui, state);
             return;
         }
+        state.drawer_was_visible = true;
         let bounds = ui.ctx().content_rect();
         let width = self.drawer_width.min((bounds.width() - 24.0).max(1.0));
-        let align = match self.side {
-            SidebarSide::Left => Align2::LEFT_TOP,
-            SidebarSide::Right => Align2::RIGHT_TOP,
+        let offset = width * (1.0 - openness);
+        let (align, slide_x) = match self.side {
+            SidebarSide::Left => (Align2::LEFT_TOP, -offset),
+            SidebarSide::Right => (Align2::RIGHT_TOP, offset),
         };
-        let id = ui.make_persistent_id(self.id).with("drawer");
         let area = Modal::default_area(id)
             .accessible_name("Sidebar")
-            .anchor(align, Vec2::ZERO);
+            .constrain(false)
+            .fade_in(false)
+            .anchor(align, vec2(slide_x, 0.0));
         let frame = self.frame(ui, true);
-        let modal = Modal::new(id).area(area).frame(frame).show(ui.ctx(), |ui| {
-            let size = (vec2(width, bounds.height()) - frame.total_margin().sum()).max(Vec2::ZERO);
-            ui.set_max_size(size);
-            ui.set_min_size(size);
-            self.contents(
-                ui,
-                SidebarView {
-                    icon_only: false,
-                    drawer: true,
-                    rtl: self.rtl,
-                },
-                &mut |ui, view, region| {
-                    if region == SidebarRegion::Header {
-                        let close = ui.add(Button::icon("Close sidebar", Icon::X));
-                        if state.drawer_needs_focus && !ui.is_sizing_pass() {
-                            close.request_focus();
-                            state.drawer_needs_focus = false;
+        let modal = Modal::new(id)
+            .area(area)
+            .frame(frame)
+            .backdrop_color(egui::Color32::from_black_alpha(
+                (100.0 * openness).round() as u8
+            ))
+            .show(ui.ctx(), |ui| {
+                let size =
+                    (vec2(width, bounds.height()) - frame.total_margin().sum()).max(Vec2::ZERO);
+                ui.set_max_size(size);
+                ui.set_min_size(size);
+                if !state.drawer_open {
+                    let opacity = ui.opacity();
+                    ui.disable();
+                    ui.set_opacity(opacity);
+                }
+                self.contents(
+                    ui,
+                    SidebarView {
+                        icon_only: false,
+                        drawer: true,
+                        rtl: self.rtl,
+                    },
+                    &mut |ui, view, region| {
+                        if region == SidebarRegion::Header {
+                            let close = ui.add(Button::icon("Close sidebar", Icon::X));
+                            if state.drawer_needs_focus && !ui.is_sizing_pass() {
+                                close.request_focus();
+                                state.drawer_needs_focus = false;
+                            }
+                            if close.clicked() {
+                                ui.close();
+                            }
                         }
-                        if close.clicked() {
-                            ui.close();
-                        }
-                    }
-                    render(ui, view, region);
-                },
-            );
-        });
-        if modal.should_close() {
+                        render(ui, view, region);
+                    },
+                );
+            });
+        if state.drawer_open && modal.should_close() {
             state.set_drawer_open(false);
-            if let Some(trigger) = state.trigger {
-                ui.memory_mut(|memory| memory.request_focus(trigger));
-            }
+            ui.ctx().request_repaint();
+        }
+    }
+
+    fn finish_drawer(ui: &Ui, state: &mut SidebarState) {
+        if std::mem::take(&mut state.drawer_was_visible)
+            && let Some(trigger) = state.trigger
+        {
+            ui.memory_mut(|memory| memory.request_focus(trigger));
         }
     }
 
@@ -460,6 +540,7 @@ impl Sidebar {
         let theme = Theme::current(ui.ctx());
         let t = theme.tokens(ui.ctx());
         ui.visuals_mut().override_text_color = Some(t.sidebar_foreground);
+        ui.style_mut().animation_time = self.animation_duration;
         let layout = Layout::top_down(if view.rtl { Align::Max } else { Align::Min });
         let mut slot = |ui: &mut Ui, region| {
             ui.scope_builder(UiBuilder::new().layout(layout), |ui| {
@@ -625,7 +706,55 @@ impl Sidebar {
     }
 }
 
+fn show_disclosure_body(ui: &mut Ui, id: Id, open: bool, body: impl FnOnce(&mut Ui)) {
+    let openness = ui.ctx().animate_bool_with_time_and_easing(
+        id,
+        open,
+        ui.style().animation_time,
+        egui::emath::easing::sin_in_out,
+    );
+    if openness == 0.0 {
+        return;
+    }
+    let height_id = id.with("height");
+    let height = ui.data(|data| data.get_temp::<f32>(height_id));
+    let mut child = ui.new_child(UiBuilder::new().id_salt(id));
+    if openness < 1.0 {
+        let top = child.max_rect().top();
+        let mut clip = child.clip_rect();
+        clip.max.y = clip.max.y.min(top + height.unwrap_or(0.0) * openness);
+        child.shrink_clip_rect(clip);
+        if !open {
+            let opacity = child.opacity();
+            child.disable();
+            child.set_opacity(opacity);
+        }
+        child.multiply_opacity(0.65 + 0.35 * openness);
+    }
+    body(&mut child);
+    let mut rect = child.min_rect();
+    let measured = rect.height();
+    ui.data_mut(|data| data.insert_temp(height_id, measured));
+    rect.max.y = rect.min.y + measured * openness;
+    ui.advance_cursor_after_rect(rect);
+}
+
 impl SidebarView {
+    /// Animate a submenu below its disclosure button. Pass the current open state each frame.
+    pub fn collapsible_submenu(
+        self,
+        ui: &mut Ui,
+        trigger: &Response,
+        open: bool,
+        body: impl FnOnce(&mut Ui),
+    ) {
+        if !self.icon_only {
+            show_disclosure_body(ui, trigger.id.with("submenu"), open, |ui| {
+                self.submenu(ui, body)
+            });
+        }
+    }
+
     /// Draw a separator using the sidebar's border color.
     pub fn separator(self, ui: &mut Ui) {
         let theme = Theme::current(ui.ctx());

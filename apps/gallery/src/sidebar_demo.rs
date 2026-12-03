@@ -206,12 +206,10 @@ impl SidebarDemo {
                             self.submenu_open = !self.submenu_open;
                         }
                     }
-                    if self.submenu_open {
-                        view.submenu(ui, |ui| {
-                            self.destination(ui, view, 2, "Roadmap");
-                            self.destination(ui, view, 3, "Archive");
-                        });
-                    }
+                    view.collapsible_submenu(ui, &row.button, self.submenu_open, |ui| {
+                        self.destination(ui, view, 2, "Roadmap");
+                        self.destination(ui, view, 3, "Archive");
+                    });
                 } else {
                     for index in [2, 3] {
                         let label = DESTINATIONS[index].0;
@@ -243,7 +241,7 @@ impl SidebarDemo {
     fn navigate(&mut self, ui: &mut Ui, view: SidebarView, index: usize) {
         self.destination = index;
         if view.drawer {
-            ui.close();
+            ui.close_kind(egui::UiKind::Modal);
         }
     }
 }

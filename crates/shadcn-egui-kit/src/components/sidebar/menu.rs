@@ -209,19 +209,30 @@ impl<'a> SidebarMenuItem<'a> {
                 }
             }
             if let Some(expanded) = self.expanded {
-                let icon = if expanded {
-                    Icon::ChevronDown
-                } else if view.rtl {
-                    Icon::ChevronLeft
-                } else {
-                    Icon::ChevronRight
-                };
                 let x = if view.rtl {
                     text.left() + 6.0
                 } else {
                     text.right() - 6.0
                 };
-                icon.paint(ui, pos2(x, main.center().y), foreground);
+                let openness = ui.ctx().animate_bool_with_time(
+                    button.id.with("disclosure"),
+                    expanded,
+                    ui.style().animation_time,
+                );
+                let quarter_turn = std::f32::consts::FRAC_PI_2;
+                let angle = if view.rtl {
+                    (2.0 - openness) * quarter_turn
+                } else {
+                    openness * quarter_turn
+                };
+                let rotation = egui::emath::Rot2::from_angle(angle);
+                let center = pos2(x, main.center().y);
+                let stroke = Stroke::new(1.5, foreground);
+                let point = |x, y| center + rotation * vec2(x, y);
+                ui.painter().line(
+                    vec![point(-2.0, -4.0), point(2.0, 0.0), point(-2.0, 4.0)],
+                    stroke,
+                );
                 if view.rtl {
                     text.min.x += 18.0
                 } else {
@@ -332,11 +343,13 @@ impl<'a> SidebarGroup<'a> {
         body: impl FnOnce(&mut Ui),
     ) -> Option<Response> {
         let mut action = None;
+        let mut body_id = None;
         if !view.icon_only && !self.label.is_empty() {
             let mut row = SidebarMenuItem::new(self.label).height(26.0);
             row.expanded = self.expanded.as_deref().copied();
             row.action = self.action;
             let response = row.render(ui, view, true);
+            body_id = Some(response.button.id.with("group-body"));
             if response.button.clicked()
                 && let Some(expanded) = &mut self.expanded
             {
@@ -345,8 +358,12 @@ impl<'a> SidebarGroup<'a> {
             action = response.action;
         }
 
-        if view.icon_only || self.expanded.as_deref().copied().unwrap_or(true) {
-            body(ui);
+        match (body_id, self.expanded.as_deref().copied()) {
+            (Some(id), Some(open)) => {
+                super::show_disclosure_body(ui, id, open, body);
+            }
+            (None, Some(false)) if !view.icon_only => {}
+            _ => body(ui),
         }
         ui.add_space(8.0);
         action
