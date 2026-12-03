@@ -1,4 +1,6 @@
-use egui::{FontId, Rect, Response, Sense, Stroke, StrokeKind, Ui, Widget, WidgetInfo, pos2, vec2};
+use egui::{
+    Color32, FontId, Rect, Response, Sense, Stroke, StrokeKind, Ui, Widget, WidgetInfo, pos2, vec2,
+};
 
 use crate::Theme;
 
@@ -54,12 +56,26 @@ impl<const SWITCH: bool> Widget for BooleanControl<'_, SWITCH> {
             pos2(rect.left() + width / 2.0, rect.center().y),
             vec2(width, if SWITCH { 18.0 } else { 16.0 }),
         );
-        let fill = if *self.value {
-            t.primary
-        } else if r.hovered() {
-            t.accent
+        let off_fill = if r.hovered() { t.accent } else { t.muted };
+        let progress = if SWITCH {
+            ui.ctx().animate_bool_with_time_and_easing(
+                r.id.with("slide"),
+                *self.value,
+                0.18,
+                egui::emath::easing::sin_in_out,
+            )
         } else {
-            t.muted
+            f32::from(*self.value)
+        };
+        let fill = if SWITCH {
+            Color32::from(egui::lerp(
+                egui::Rgba::from(off_fill)..=egui::Rgba::from(t.primary),
+                progress,
+            ))
+        } else if *self.value {
+            t.primary
+        } else {
+            off_fill
         };
         ui.painter().rect(
             track,
@@ -69,19 +85,15 @@ impl<const SWITCH: bool> Widget for BooleanControl<'_, SWITCH> {
             StrokeKind::Inside,
         );
         if SWITCH {
-            let thumb_x = if *self.value {
-                track.right() - 9.0
-            } else {
-                track.left() + 9.0
-            };
+            let thumb_x = egui::lerp((track.left() + 9.0)..=(track.right() - 9.0), progress);
+            let thumb_fill = egui::lerp(
+                egui::Rgba::from(t.muted_foreground)..=egui::Rgba::from(t.primary_foreground),
+                progress,
+            );
             ui.painter().circle_filled(
                 pos2(thumb_x, track.center().y),
                 6.0,
-                if *self.value {
-                    t.primary_foreground
-                } else {
-                    t.muted_foreground
-                },
+                Color32::from(thumb_fill),
             );
         } else if *self.value {
             Icon::Check.paint(ui, track.center(), t.primary_foreground);
