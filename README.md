@@ -14,6 +14,16 @@ El catálogo agrupa los componentes por función. Cada página muestra ejemplos 
 
 En **Navigation & overlays → Sidebar** puedes probar los lados izquierdo y derecho, las variantes normal, flotante e inset, y los modos de colapso. La demo permite abrir el cajón, cambiar la dirección de lectura, arrastrar el borde para redimensionar y probar submenús, acciones e indicadores.
 
+En **Gallery → Projects** puedes buscar y filtrar proyectos, ordenar y seleccionar filas, editar en un panel lateral y deshacer el archivado desde una notificación. La pantalla también muestra los estados de carga y de lista vacía.
+
+## Menús, paneles y tablas
+
+- `DropdownMenu` devuelve la acción elegida. Acepta títulos, separadores, iconos, opciones marcadas y acciones deshabilitadas. Las flechas recorren las opciones disponibles y Escape devuelve el foco al botón.
+- `Popover` muestra contenido interactivo junto a un control. `Sheet` usa un `SheetState` de la aplicación para abrir un panel modal desde cualquiera de los cuatro bordes. El cajón del Sidebar usa ese mismo componente.
+- `Combobox` filtra mientras se escribe directamente en el campo. Mantiene la selección en la aplicación y admite selección múltiple con chips, grupos, opciones con icono y descripción, y búsqueda desde un botón con `show_popup`.
+- `Toaster` administra la cola de notificaciones y devuelve las acciones activadas, como deshacer. Se dibuja después del contenido principal.
+- `Table` recibe claves estables para las filas, una descripción de ordenamiento y, opcionalmente, un conjunto de filas seleccionadas. La aplicación ordena sus propios datos y dibuja las celdas. Usa `Empty`, `Skeleton` y `Progress` para las vistas vacías y de carga.
+
 ## Sidebar
 
 `SidebarState` pertenece a la aplicación. Usa `Sidebar::show` antes de dibujar el panel central y renderiza las regiones `Header`, `Content` y `Footer` dentro de su closure. Solo `Content` hace scroll. Para la variante `Inset`, envuelve el contenido adyacente con `Sidebar::show_inset`.
