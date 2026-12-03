@@ -281,7 +281,17 @@ fn selected_option_has_a_check_without_a_selection_fill() {
         });
         assert!(pixels.clone().any(|pixel| pixel == background), "{mode:?}");
         assert!(
-            pixels.any(|pixel| pixel == foreground),
+            pixels.any(|pixel| {
+                // The diagonal check is antialiased, so the renderer may blend
+                // even its darkest pixels with the surrounding popover.
+                let distance = |a: [u8; 4], b: [u8; 4]| {
+                    a.iter()
+                        .zip(b)
+                        .map(|(&a, b)| u32::from(a.abs_diff(b)))
+                        .sum::<u32>()
+                };
+                distance(pixel, foreground) * 3 < distance(pixel, background)
+            }),
             "check must use the popover foreground in {mode:?}"
         );
     }
