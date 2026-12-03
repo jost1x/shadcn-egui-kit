@@ -10,7 +10,42 @@ Requiere Rust 1.95 o posterior, una sesión Wayland o X11 y un controlador compa
 cargo run --locked -p gallery
 ```
 
-El catálogo incluye Button, Input, Textarea, Label, Card, Badge, Alert, Checkbox, RadioGroup, Switch, Select, Slider, Tabs, Dialog y Tooltip. La sección **Forms** muestra los estados normal, inválido y deshabilitado de `FormField`. Los selectores de la cabecera permiten cambiar la apariencia y el radio en vivo.
+El catálogo agrupa los componentes por función. Cada página muestra ejemplos interactivos de sus variantes o estados. Abre el catálogo desde el botón de la barra lateral. En ventanas estrechas se muestra como un cajón superpuesto. Abre **Theme settings** para cambiar el modo, las paletas y el radio en vivo.
+
+En **Navigation & overlays → Sidebar** puedes probar los lados izquierdo y derecho, las variantes normal, flotante e inset, y los modos de colapso. La demo permite abrir el cajón, cambiar la dirección de lectura, arrastrar el borde para redimensionar y probar submenús, acciones e indicadores.
+
+## Sidebar
+
+`SidebarState` pertenece a la aplicación. Usa `Sidebar::show` antes de dibujar el panel central y renderiza las regiones `Header`, `Content` y `Footer` dentro de su closure. Solo `Content` hace scroll. Para la variante `Inset`, envuelve el contenido adyacente con `Sidebar::show_inset`.
+
+```rust
+use shadcn_egui_kit::{
+    Icon, Sidebar, SidebarCollapse, SidebarMenuItem, SidebarRegion, SidebarState,
+    egui::{Id, Ui},
+};
+
+fn navigation(ui: &mut Ui, sidebar_state: &mut SidebarState, inbox: &mut bool) {
+    let sidebar = Sidebar::new(Id::unique("navigation"))
+        .collapsible(SidebarCollapse::Icon)
+        .rail(true);
+    sidebar.handle_shortcut(ui, sidebar_state);
+    sidebar.trigger(ui, sidebar_state);
+    sidebar.show(ui, sidebar_state, |ui, view, region| {
+        if region == SidebarRegion::Content {
+            let row = SidebarMenuItem::new("Inbox")
+                .icon(Icon::Inbox)
+                .active(*inbox)
+                .show(ui, view);
+            if row.button.clicked() {
+                *inbox = true;
+                if view.drawer {
+                    ui.close();
+                }
+            }
+        }
+    });
+}
+```
 
 ## Uso en otro proyecto
 
