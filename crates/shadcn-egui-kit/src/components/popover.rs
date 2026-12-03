@@ -72,16 +72,33 @@ pub(super) fn anchored<'a>(
     padding: f32,
 ) -> Anchored<'a> {
     let id = anchor.id.with(salt);
+    let open = Popup::is_id_open(&anchor.ctx, id) != anchor.clicked();
+    popup_surface(
+        anchor,
+        Popup::from_toggle_button_response(anchor)
+            .id(id)
+            .align(align)
+            .gap(4.0),
+        width,
+        padding,
+        open,
+    )
+}
+
+pub(super) fn popup_surface<'a>(
+    anchor: &'a Response,
+    popup: Popup<'a>,
+    width: f32,
+    padding: f32,
+    open: bool,
+) -> Anchored<'a> {
+    let id = popup.get_id();
     let ctx = &anchor.ctx;
     let was_open = Popup::is_id_open(ctx, id);
     if !anchor.enabled() {
         Popup::close_id(ctx, id);
     }
-    let opacity = ctx.animate_bool_with_time(
-        id.with("fade"),
-        anchor.enabled() && (was_open != anchor.clicked()),
-        0.14,
-    );
+    let opacity = ctx.animate_bool_with_time(id.with("fade"), anchor.enabled() && open, 0.14);
     let width = width.min(ctx.content_rect().width().max(32.0));
     let theme = Theme::current(ctx);
     let t = theme.tokens(ctx);
@@ -98,10 +115,7 @@ pub(super) fn anchored<'a>(
         })
         .multiply_with_opacity(opacity);
     let foreground = t.popover_foreground;
-    let popup = Popup::from_toggle_button_response(anchor)
-        .id(id)
-        .align(align)
-        .gap(4.0)
+    let popup = popup
         .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
         .width(width)
         .frame(frame)
