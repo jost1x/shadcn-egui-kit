@@ -1,10 +1,12 @@
 use std::{collections::BTreeSet, time::Duration};
 
+use chrono::{Datelike, Days, Local};
 use eframe::egui::{self, Ui};
 use shadcn_egui_kit::{
-    AlertDialog, Button, Card, Combobox, ComboboxItem, ContextMenu, DropdownMenu, Empty, Icon,
-    Input, MenuEntry, MenuItem, Popover, Progress, Sheet, SheetSide, SheetState, Skeleton, Table,
-    TableColumn, TableSort, Toast, ToastKind, Toaster, Variant,
+    AlertDialog, Button, Calendar, CalendarDate, CalendarRange, Card, Combobox, ComboboxItem,
+    ContextMenu, DropdownMenu, Empty, Icon, Input, MenuEntry, MenuItem, Popover, Progress, Sheet,
+    SheetSide, SheetState, Skeleton, Table, TableColumn, TableSort, Toast, ToastKind, Toaster,
+    Variant, Weekday,
 };
 
 use crate::catalog::Page;
@@ -19,6 +21,7 @@ pub(super) struct ComponentExamples {
     combo_values: [usize; 8],
     combo_multiple: BTreeSet<usize>,
     combo_rtl: BTreeSet<usize>,
+    calendars: CalendarExamples,
     sheet: SheetState,
     sheet_side: SheetSide,
     sheet_trigger: Option<egui::Id>,
@@ -40,6 +43,7 @@ impl Default for ComponentExamples {
             combo_values: [usize::MAX; 8],
             combo_multiple: BTreeSet::from([0, 1, 2, 3, 4]),
             combo_rtl: BTreeSet::from([0]),
+            calendars: CalendarExamples::default(),
             sheet: SheetState::default(),
             sheet_side: SheetSide::Right,
             sheet_trigger: None,
@@ -60,6 +64,7 @@ impl ComponentExamples {
             Page::Popover => self.popover(ui),
             Page::Sheet => self.sheet(ui),
             Page::Combobox => self.combobox(ui),
+            Page::Calendar => self.calendars.show(ui),
             Page::Toast => self.toast(ui),
             Page::Empty => Self::empty(ui),
             Page::Skeleton => Self::skeleton(ui),
@@ -448,5 +453,86 @@ impl ComponentExamples {
             ui.label("Waiting for server");
             ui.add(Progress::indeterminate("Waiting for server").width(240.0));
         });
+    }
+}
+
+struct CalendarExamples {
+    months: [CalendarDate; 3],
+    date: Option<CalendarDate>,
+    dates: BTreeSet<CalendarDate>,
+    range: Option<CalendarRange>,
+}
+
+impl Default for CalendarExamples {
+    fn default() -> Self {
+        let today = Local::now().date_naive();
+        Self {
+            months: [today; 3],
+            date: Some(today),
+            dates: BTreeSet::new(),
+            range: Some(CalendarRange::new(today, today + Days::new(5))),
+        }
+    }
+}
+
+impl CalendarExamples {
+    fn show(&mut self, ui: &mut Ui) {
+        let today = Local::now().date_naive();
+        let [single_month, range_month, multiple_month] = &mut self.months;
+        let examples = |ui: &mut Ui| {
+            ui.vertical(|ui| {
+                Card::new("Single date").show(ui, |ui| {
+                    ui.add(Calendar::new(single_month, &mut self.date).today(today));
+                    ui.horizontal_wrapped(|ui| {
+                        for (label, offset) in [("Today", 0), ("Tomorrow", 1), ("In a week", 7)] {
+                            if ui
+                                .add(Button::new(label).variant(Variant::Outline))
+                                .clicked()
+                            {
+                                let day = today + Days::new(offset);
+                                self.date = Some(day);
+                                *single_month = day;
+                            }
+                        }
+                    });
+                });
+            });
+            ui.vertical(|ui| {
+                Card::new("Date range").show(ui, |ui| {
+                    ui.add(Calendar::range(range_month, &mut self.range).today(today));
+                    let summary = match self.range {
+                        Some(range) => match range.end() {
+                            Some(end) => format!(
+                                "{} – {}",
+                                range.start().format("%b %-d"),
+                                end.format("%b %-d")
+                            ),
+                            None => "Select an end date".to_owned(),
+                        },
+                        None => "Select a start date".to_owned(),
+                    };
+                    ui.label(summary);
+                });
+            });
+            ui.vertical(|ui| {
+                Card::new("Multiple dates").show(ui, |ui| {
+                    ui.add(
+                        Calendar::multiple(multiple_month, &mut self.dates)
+                            .today(today)
+                            .month_year_dropdown(today.year() - 10..=today.year() + 10)
+                            .week_starts_on(Weekday::Mon)
+                            .show_week_numbers(true)
+                            .disabled(&|day| matches!(day.weekday(), Weekday::Sat | Weekday::Sun)),
+                    );
+                    ui.label("Weekends are unavailable.");
+                });
+            });
+        };
+        // The three cards and their padding take about 900 points at their natural size.
+        if ui.available_width() >= 920.0 {
+            ui.horizontal_top(examples);
+        } else {
+            ui.vertical(examples);
+        }
     }
 }

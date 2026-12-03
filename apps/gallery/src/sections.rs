@@ -56,6 +56,7 @@ impl Gallery {
             | Page::Popover
             | Page::Sheet
             | Page::Combobox
+            | Page::Calendar
             | Page::Table
             | Page::Toast
             | Page::Empty
