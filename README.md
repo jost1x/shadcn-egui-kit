@@ -18,6 +18,8 @@ En **Navigation & overlays → Sidebar** puedes probar los lados izquierdo y der
 
 `SidebarState` pertenece a la aplicación. Usa `Sidebar::show` antes de dibujar el panel central y renderiza las regiones `Header`, `Content` y `Footer` dentro de su closure. Solo `Content` hace scroll. Para la variante `Inset`, envuelve el contenido adyacente con `Sidebar::show_inset`.
 
+El Sidebar anima el colapso, el cajón y los grupos desplegables. Usa `SidebarView::collapsible_submenu` para animar también un submenú. Las transiciones duran 300 ms por defecto. Puedes cambiar la duración con `Sidebar::animation_duration` o pasar cero para desactivarlas.
+
 ```rust
 use shadcn_egui_kit::{
     Icon, Sidebar, SidebarCollapse, SidebarMenuItem, SidebarRegion, SidebarState,
@@ -39,7 +41,7 @@ fn navigation(ui: &mut Ui, sidebar_state: &mut SidebarState, inbox: &mut bool) {
             if row.button.clicked() {
                 *inbox = true;
                 if view.drawer {
-                    ui.close();
+                    ui.close_kind(shadcn_egui_kit::egui::UiKind::Modal);
                 }
             }
         }
