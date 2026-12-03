@@ -1,9 +1,20 @@
-use egui::{Align, Color32, Context, Id, Layout, RichText, Ui};
+use std::sync::Arc;
+
+use egui::{
+    Align, Color32, Context, Frame, Id, Layout, RichText, Shape, Ui, Vec2, epaint::ClippedShape,
+};
 
 use crate::Theme;
 use crate::theme::typography::{BODY_SIZE, TITLE_SIZE, medium_font};
 
 use super::{Button, Icon, appearance::surface};
+
+#[derive(Clone)]
+struct DialogPaint {
+    shapes: Arc<[ClippedShape]>,
+    size: Vec2,
+    opacity: f32,
+}
 
 /// Modal dialog with caller-owned open state.
 pub struct Dialog<'a> {
@@ -60,15 +71,44 @@ impl<'a> Dialog<'a> {
         footer: Option<impl FnOnce(&mut Ui)>,
     ) -> Option<R> {
         let state_id = self.id.with("open");
+        let paint_id = self.id.with("exit-paint");
         let was_open = ctx.data(|data| data.get_temp::<bool>(state_id).unwrap_or(false));
+        let opacity = ctx.animate_bool_with_time_and_easing(
+            self.id.with("fade"),
+            *open,
+            0.18,
+            egui::emath::easing::sin_out,
+        );
         let restore_focus = || {
             if let Some(trigger) = self.trigger {
                 ctx.memory_mut(|memory| memory.request_focus(trigger));
             }
         };
         if !*open {
-            if was_open {
-                ctx.data_mut(|data| data.insert_temp(state_id, false));
+            let paint = ctx.data(|data| data.get_temp::<DialogPaint>(paint_id));
+            ctx.data_mut(|data| data.remove::<bool>(state_id));
+            if let Some(paint) = &paint
+                && opacity > 0.0
+            {
+                // Keep the modal layer during the exit without running the caller's UI again.
+                egui::Modal::new(self.id)
+                    .area(egui::Modal::default_area(self.id).fade_in(false))
+                    .frame(Frame::NONE)
+                    .backdrop_color(Color32::TRANSPARENT)
+                    .show(ctx, |ui| {
+                        ui.set_min_size(paint.size);
+                        let mut painter = ui.painter().clone();
+                        painter.multiply_opacity((opacity / paint.opacity).min(1.0));
+                        for shape in paint.shapes.iter() {
+                            painter
+                                .with_clip_rect(shape.clip_rect)
+                                .add(shape.shape.clone());
+                        }
+                    });
+                return None;
+            }
+            ctx.data_mut(|data| data.remove::<DialogPaint>(paint_id));
+            if was_open || paint.is_some() {
                 restore_focus();
             }
             return None;
@@ -85,9 +125,15 @@ impl<'a> Dialog<'a> {
             128
         };
         let modal = egui::Modal::new(self.id)
-            .frame(surface(&theme, t.popover, t.border).inner_margin(0))
-            .backdrop_color(Color32::from_black_alpha(backdrop_alpha))
+            .area(egui::Modal::default_area(self.id).fade_in(false))
+            .frame(
+                surface(&theme, t.popover, t.border)
+                    .inner_margin(0)
+                    .multiply_with_opacity(opacity),
+            )
+            .backdrop_color(Color32::from_black_alpha(backdrop_alpha).gamma_multiply(opacity))
             .show(ctx, |ui| {
+                ui.multiply_opacity(opacity);
                 ui.set_width(width);
                 ui.visuals_mut().override_text_color = Some(t.popover_foreground);
                 ui.spacing_mut().item_spacing.y = 0.0;
@@ -165,18 +211,36 @@ impl<'a> Dialog<'a> {
                             });
                     });
                 }
-                content
+                (content, ui.is_sizing_pass())
             });
         ctx.accesskit_node_builder(modal.response.id, |node| {
             node.set_role(egui::accesskit::Role::Dialog);
             node.set_label(self.title);
             node.set_modal();
         });
+        if !modal.inner.1 && opacity > 0.0 {
+            let shapes = ctx.graphics(|layers| {
+                layers.get(modal.response.layer_id).map(|list| {
+                    list.all_entries()
+                        .filter(|entry| !matches!(entry.shape, Shape::Noop | Shape::Callback(_)))
+                        .cloned()
+                        .collect()
+                })
+            });
+            if let Some(shapes) = shapes {
+                let paint = DialogPaint {
+                    shapes,
+                    size: modal.response.rect.size(),
+                    opacity,
+                };
+                ctx.data_mut(|data| data.insert_temp(paint_id, paint));
+            }
+        }
         if modal.should_close() {
             *open = false;
             // The modal layer owns focus until egui finishes this pass.
             ctx.request_repaint();
         }
-        Some(modal.inner)
+        Some(modal.inner.0)
     }
 }
