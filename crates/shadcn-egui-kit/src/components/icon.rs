@@ -8,6 +8,15 @@ pub enum Icon {
     ChevronDown,
     CircleAlert,
     CircleCheck,
+    ChevronLeft,
+    ChevronRight,
+    PanelLeft,
+    Home,
+    Inbox,
+    Folder,
+    Settings,
+    Plus,
+    Ellipsis,
 }
 
 impl Icon {
@@ -29,6 +38,88 @@ impl Icon {
             Self::ChevronDown => {
                 line(point(-4.0, -2.0), point(0.0, 2.0));
                 line(point(0.0, 2.0), point(4.0, -2.0));
+            }
+            Self::ChevronLeft | Self::ChevronRight => {
+                let dir = if self == Self::ChevronRight {
+                    1.0
+                } else {
+                    -1.0
+                };
+                line(point(-2.0 * dir, -4.0), point(2.0 * dir, 0.0));
+                line(point(2.0 * dir, 0.0), point(-2.0 * dir, 4.0));
+            }
+            Self::PanelLeft => {
+                ui.painter().rect_stroke(
+                    egui::Rect::from_min_max(point(-7.0, -5.5), point(7.0, 5.5)),
+                    2,
+                    stroke,
+                    egui::StrokeKind::Inside,
+                );
+                line(point(-2.0, -5.0), point(-2.0, 5.0));
+            }
+            Self::Home => {
+                ui.painter().line(
+                    vec![
+                        point(-6.0, -1.0),
+                        point(0.0, -6.0),
+                        point(6.0, -1.0),
+                        point(5.0, -1.0),
+                        point(5.0, 5.5),
+                        point(-5.0, 5.5),
+                        point(-5.0, -1.0),
+                    ],
+                    stroke,
+                );
+            }
+            Self::Inbox => {
+                ui.painter().line(
+                    vec![
+                        point(-7.0, 1.0),
+                        point(-4.5, -5.0),
+                        point(4.5, -5.0),
+                        point(7.0, 1.0),
+                        point(7.0, 5.0),
+                        point(-7.0, 5.0),
+                        point(-7.0, 1.0),
+                        point(-3.0, 1.0),
+                        point(-1.5, 3.0),
+                        point(1.5, 3.0),
+                        point(3.0, 1.0),
+                        point(7.0, 1.0),
+                    ],
+                    stroke,
+                );
+            }
+            Self::Folder => {
+                ui.painter().line(
+                    vec![
+                        point(-7.0, -5.0),
+                        point(-2.0, -5.0),
+                        point(0.0, -3.0),
+                        point(7.0, -3.0),
+                        point(7.0, 5.0),
+                        point(-7.0, 5.0),
+                        point(-7.0, -5.0),
+                    ],
+                    stroke,
+                );
+            }
+            Self::Settings => {
+                ui.painter().circle_stroke(center, 5.0, stroke);
+                ui.painter().circle_stroke(center, 2.0, stroke);
+                for step in 0..8 {
+                    let dir = egui::Vec2::angled(step as f32 * std::f32::consts::FRAC_PI_4);
+                    line(center + dir * 5.0, center + dir * 7.0);
+                }
+            }
+            Self::Plus => {
+                line(point(-5.0, 0.0), point(5.0, 0.0));
+                line(point(0.0, -5.0), point(0.0, 5.0));
+            }
+            Self::Ellipsis => {
+                for x in [-5.0, 0.0, 5.0] {
+                    ui.painter().circle_filled(point(x, 0.0), 1.0, color);
+                }
             }
             Self::CircleAlert => {
                 ui.painter().circle_stroke(center, 6.5, stroke);

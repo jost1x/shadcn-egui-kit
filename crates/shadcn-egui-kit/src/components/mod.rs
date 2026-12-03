@@ -11,6 +11,7 @@ mod form_field;
 mod icon;
 mod label;
 mod select;
+mod sidebar;
 mod slider;
 mod text_field;
 mod tooltip;
@@ -28,6 +29,10 @@ pub use form_field::FormField;
 pub use icon::Icon;
 pub use label::Label;
 pub use select::{Select, SelectPosition};
+pub use sidebar::{
+    Sidebar, SidebarAction, SidebarCollapse, SidebarGroup, SidebarMenuItem, SidebarMenuResponse,
+    SidebarRegion, SidebarSide, SidebarState, SidebarVariant, SidebarView,
+};
 pub use slider::Slider;
 pub use text_field::{Input, TextField, Textarea};
 pub use tooltip::{Tooltip, TooltipSide};
