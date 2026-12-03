@@ -54,14 +54,22 @@ impl Tooltip {
 
         let radius = theme.radius().nw.saturating_sub(2);
         tooltip = tooltip.gap(6.0).width(320.0);
+        let opacity = anchor.ctx.animate_bool_with_time_and_easing(
+            anchor.id.with("tooltip-fade"),
+            tooltip.popup.is_open(),
+            0.12,
+            egui::emath::easing::sin_out,
+        );
+        let fill = t.foreground.gamma_multiply(opacity);
         tooltip.popup = tooltip.popup.align(side.align()).frame(
             egui::Frame::NONE
-                .fill(t.foreground)
+                .fill(fill)
                 .corner_radius(CornerRadius::same(radius))
                 .inner_margin(Margin::symmetric(12, 6)),
         );
 
         let shown = tooltip.show(|ui| {
+            ui.multiply_opacity(opacity);
             ui.set_max_width(320.0);
             ui.spacing_mut().item_spacing.x = 6.0;
             ui.visuals_mut().override_text_color = Some(t.background);
@@ -73,7 +81,7 @@ impl Tooltip {
 
         if let Some(shown) = &shown {
             let anchor_rect = anchor_rect_in_global_coordinates(anchor);
-            paint_arrow(&shown.response, anchor_rect, t.foreground);
+            paint_arrow(&shown.response, anchor_rect, fill);
         }
         shown
     }
