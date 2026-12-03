@@ -1,4 +1,5 @@
 mod alert;
+mod alert_dialog;
 mod appearance;
 mod avatar;
 mod badge;
@@ -25,6 +26,7 @@ mod toast;
 mod tooltip;
 
 pub use alert::Alert;
+pub use alert_dialog::AlertDialog;
 pub use appearance::Variant;
 pub use avatar::{Avatar, AvatarSize};
 pub use badge::Badge;

@@ -22,6 +22,7 @@ pub struct Dialog<'a> {
     title: &'a str,
     description: Option<&'a str>,
     trigger: Option<Id>,
+    alert: bool,
 }
 
 impl<'a> Dialog<'a> {
@@ -31,6 +32,7 @@ impl<'a> Dialog<'a> {
             title,
             description: None,
             trigger: None,
+            alert: false,
         }
     }
     pub fn description(mut self, text: &'a str) -> Self {
@@ -48,7 +50,7 @@ impl<'a> Dialog<'a> {
         open: &mut bool,
         body: impl FnOnce(&mut Ui) -> R,
     ) -> Option<R> {
-        self.show_inner(ctx, open, body, None::<fn(&mut Ui)>)
+        self.show_inner(ctx, open, body, None::<fn(&mut Ui, bool)>)
     }
 
     /// Shows a dialog with a separate, right-aligned action footer.
@@ -60,7 +62,17 @@ impl<'a> Dialog<'a> {
         body: impl FnOnce(&mut Ui) -> R,
         footer: impl FnOnce(&mut Ui),
     ) -> Option<R> {
-        self.show_inner(ctx, open, body, Some(footer))
+        self.show_inner(ctx, open, body, Some(|ui: &mut Ui, _| footer(ui)))
+    }
+
+    pub(super) fn show_alert(
+        mut self,
+        ctx: &Context,
+        open: &mut bool,
+        footer: impl FnOnce(&mut Ui, bool),
+    ) {
+        self.alert = true;
+        self.show_inner(ctx, open, |_| (), Some(footer));
     }
 
     fn show_inner<R>(
@@ -68,7 +80,7 @@ impl<'a> Dialog<'a> {
         ctx: &Context,
         open: &mut bool,
         body: impl FnOnce(&mut Ui) -> R,
-        footer: Option<impl FnOnce(&mut Ui)>,
+        footer: Option<impl FnOnce(&mut Ui, bool)>,
     ) -> Option<R> {
         let state_id = self.id.with("open");
         let paint_id = self.id.with("exit-paint");
@@ -145,32 +157,36 @@ impl<'a> Dialog<'a> {
                     .inner_margin(16)
                     .show(ui, |ui| {
                         ui.spacing_mut().item_spacing.y = 8.0;
-                        ui.allocate_ui_with_layout(
-                            egui::vec2(ui.available_width(), 32.0),
-                            Layout::right_to_left(Align::Center),
-                            |ui| {
-                                let close = ui.add(Button::icon("Close dialog", Icon::X));
-                                if opening {
-                                    close.request_focus();
-                                }
-                                if close.clicked() {
-                                    ui.close();
-                                }
-                                ui.allocate_ui_with_layout(
-                                    egui::vec2(ui.available_width(), 32.0),
-                                    Layout::left_to_right(Align::Center),
-                                    |ui| {
-                                        ui.add(
-                                            egui::Label::new(
-                                                RichText::new(self.title)
-                                                    .font(medium_font(ui, TITLE_SIZE)),
-                                            )
-                                            .wrap(),
-                                        );
-                                    },
-                                );
-                            },
-                        );
+                        if self.alert {
+                            ui.label(RichText::new(self.title).font(medium_font(ui, TITLE_SIZE)));
+                        } else {
+                            ui.allocate_ui_with_layout(
+                                egui::vec2(ui.available_width(), 32.0),
+                                Layout::right_to_left(Align::Center),
+                                |ui| {
+                                    let close = ui.add(Button::icon("Close dialog", Icon::X));
+                                    if opening {
+                                        close.request_focus();
+                                    }
+                                    if close.clicked() {
+                                        ui.close();
+                                    }
+                                    ui.allocate_ui_with_layout(
+                                        egui::vec2(ui.available_width(), 32.0),
+                                        Layout::left_to_right(Align::Center),
+                                        |ui| {
+                                            ui.add(
+                                                egui::Label::new(
+                                                    RichText::new(self.title)
+                                                        .font(medium_font(ui, TITLE_SIZE)),
+                                                )
+                                                .wrap(),
+                                            );
+                                        },
+                                    );
+                                },
+                            );
+                        }
                         if let Some(description) = self.description {
                             ui.label(
                                 RichText::new(description)
@@ -178,10 +194,14 @@ impl<'a> Dialog<'a> {
                                     .color(t.muted_foreground),
                             );
                         }
-                        egui::ScrollArea::vertical()
-                            .max_height(body_height)
-                            .show(ui, body)
-                            .inner
+                        if self.alert {
+                            body(ui)
+                        } else {
+                            egui::ScrollArea::vertical()
+                                .max_height(body_height)
+                                .show(ui, body)
+                                .inner
+                        }
                     })
                     .inner;
                 if let Some(footer) = footer {
@@ -206,7 +226,7 @@ impl<'a> Dialog<'a> {
                                 ui.allocate_ui_with_layout(
                                     egui::vec2(ui.available_width(), 32.0),
                                     Layout::right_to_left(Align::Center).with_main_wrap(true),
-                                    footer,
+                                    |ui| footer(ui, opening),
                                 )
                             });
                     });
@@ -214,7 +234,11 @@ impl<'a> Dialog<'a> {
                 (content, ui.is_sizing_pass())
             });
         ctx.accesskit_node_builder(modal.response.id, |node| {
-            node.set_role(egui::accesskit::Role::Dialog);
+            node.set_role(if self.alert {
+                egui::Role::AlertDialog
+            } else {
+                egui::Role::Dialog
+            });
             node.set_label(self.title);
             node.set_modal();
         });
@@ -236,7 +260,7 @@ impl<'a> Dialog<'a> {
                 ctx.data_mut(|data| data.insert_temp(paint_id, paint));
             }
         }
-        if modal.should_close() {
+        if modal.should_close() && (!self.alert || !modal.backdrop_response.clicked()) {
             *open = false;
             // The modal layer owns focus until egui finishes this pass.
             ctx.request_repaint();
