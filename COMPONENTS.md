@@ -6,6 +6,7 @@ Marca un componente cuando esté disponible en la biblioteca y tenga un ejemplo 
 
 ## Formularios y entradas
 
+- [x] Calendar
 - [x] Checkbox
 - [x] Combobox
 - [x] Field — `FormField` en el kit.
@@ -16,7 +17,6 @@ Marca un componente cuando esté disponible en la biblioteca y tenga un ejemplo 
 - [x] Slider
 - [x] Switch
 - [x] Textarea
-- [ ] Calendar
 - [ ] Date Picker
 - [ ] Input Group
 - [ ] Input OTP
