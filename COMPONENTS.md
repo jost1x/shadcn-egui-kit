@@ -18,12 +18,12 @@ Marca un componente cuando esté disponible en la biblioteca y tenga un ejemplo 
 - [x] Switch
 - [x] Textarea
 - [ ] Date Picker
-- [ ] Input Group
+- [x] Input Group
 - [ ] Input OTP
 - [ ] Native Select
 - [ ] Questionnaire
-- [ ] Toggle
-- [ ] Toggle Group
+- [x] Toggle
+- [x] Toggle Group
 
 ## Acciones, menús y paneles
 
@@ -35,7 +35,7 @@ Marca un componente cuando esté disponible en la biblioteca y tenga un ejemplo 
 - [x] Popover
 - [x] Sheet
 - [x] Tooltip
-- [ ] Button Group
+- [x] Button Group
 - [ ] Command
 - [ ] Drawer
 - [ ] Hover Card
@@ -46,17 +46,17 @@ Marca un componente cuando esté disponible en la biblioteca y tenga un ejemplo 
 - [x] Card
 - [x] Sidebar
 - [x] Tabs
-- [ ] Accordion
+- [x] Accordion
 - [ ] Aspect Ratio
-- [ ] Breadcrumb
+- [x] Breadcrumb
 - [ ] Carousel
-- [ ] Collapsible
+- [x] Collapsible
 - [ ] Direction
 - [ ] Navigation Menu
-- [ ] Pagination
+- [x] Pagination
 - [ ] Resizable
 - [ ] Scroll Area
-- [ ] Separator
+- [x] Separator
 
 ## Datos, estados y notificaciones
 
@@ -71,14 +71,14 @@ Marca un componente cuando esté disponible en la biblioteca y tenga un ejemplo 
 - [ ] Chart
 - [ ] Data Table — la tabla actual permite ordenar y seleccionar. Falta un ejemplo o API de tabla de datos con paginación y controles de columnas.
 - [ ] Item
-- [ ] Spinner
+- [x] Spinner
 
 ## Contenido, conversación y tipografía
 
 - [ ] Attachment
 - [ ] Bubble
 - [ ] Code Block
-- [ ] Kbd
+- [x] Kbd
 - [ ] Marker
 - [ ] Message
 - [ ] Message Scroller

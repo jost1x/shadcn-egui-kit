@@ -12,11 +12,13 @@ mod combobox;
 mod context_menu;
 mod dialog;
 mod dropdown_menu;
+mod extra;
 mod form_field;
 mod icon;
 mod label;
 mod popover;
 mod select;
+mod separator;
 mod sheet;
 mod sidebar;
 mod slider;
@@ -40,11 +42,16 @@ pub use combobox::{Combobox, ComboboxItem};
 pub use context_menu::ContextMenu;
 pub use dialog::Dialog;
 pub use dropdown_menu::{DropdownMenu, MenuEntry, MenuItem};
+pub use extra::{
+    Accordion, Breadcrumb, ButtonGroup, Collapsible, InputGroup, Kbd, Pagination, Spinner, Toggle,
+    ToggleGroup,
+};
 pub use form_field::FormField;
 pub use icon::Icon;
 pub use label::Label;
 pub use popover::Popover;
 pub use select::{Select, SelectPosition};
+pub use separator::Separator;
 pub use sheet::{Sheet, SheetSide, SheetState};
 pub use sidebar::{
     Sidebar, SidebarAction, SidebarCollapse, SidebarGroup, SidebarMenuItem, SidebarMenuResponse,

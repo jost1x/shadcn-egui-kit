@@ -22,6 +22,13 @@ struct Gallery {
     component_examples: component_examples::ComponentExamples,
     show_theme: bool,
     tabs_example: usize,
+    toggle_example: bool,
+    toggle_group_example: usize,
+    collapsible_example: bool,
+    accordion_example: Option<usize>,
+    pagination_example: usize,
+    breadcrumb_dropdown: usize,
+    breadcrumb_target: Option<usize>,
     overview_tab: usize,
     overview_saved: bool,
     name: String,
@@ -83,6 +90,7 @@ impl Gallery {
             fruit: usize::MAX,
             align_select_item: true,
             amount: 45.0,
+            pagination_example: 1,
             ..Self::default()
         }
     }

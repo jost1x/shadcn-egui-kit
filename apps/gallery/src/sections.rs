@@ -1,8 +1,9 @@
 use eframe::egui::{self, Ui};
 use shadcn_egui_kit::{
-    Alert, Avatar, AvatarSize, Badge, Button, Card, Checkbox, Dialog, FormField, Icon, Input,
-    Label, RadioGroup, Select, SelectPosition, Size, Slider, Switch, Tabs, Textarea, Theme,
-    Tooltip, TooltipSide, Variant,
+    Accordion, Alert, Avatar, AvatarSize, Badge, Breadcrumb, Button, ButtonGroup, Card, Checkbox,
+    Collapsible, Dialog, FormField, Icon, Input, InputGroup, Kbd, Label, Pagination, RadioGroup,
+    Select, SelectPosition, Separator, Size, Slider, Spinner, Switch, Tabs, Textarea, Theme,
+    Toggle, ToggleGroup, Tooltip, TooltipSide, Variant,
 };
 
 use super::{Gallery, catalog::Page};
@@ -33,7 +34,11 @@ impl Gallery {
             Page::Overview => self.overview(ui),
             Page::Projects => self.projects.show(ui, self.avatar_photo.as_ref()),
             Page::Button => self.buttons(ui),
+            Page::ButtonGroup => self.button_group(ui),
+            Page::Toggle => self.toggle(ui),
+            Page::ToggleGroup => self.toggle_group(ui),
             Page::Input => self.inputs(ui),
+            Page::InputGroup => self.input_group(ui),
             Page::Textarea => self.textareas(ui),
             Page::Label => self.labels(ui),
             Page::FormField => self.form_fields(ui),
@@ -42,11 +47,18 @@ impl Gallery {
             Page::Switch => self.switches(ui),
             Page::RadioGroup => self.radios(ui),
             Page::Slider => self.sliders(ui),
+            Page::Kbd => self.kbd(ui),
             Page::Avatar => self.avatars(ui),
             Page::Card => self.cards(ui),
             Page::Badge => self.badges(ui),
             Page::Alert => self.alerts(ui),
             Page::Tabs => self.tabs(ui),
+            Page::Separator => self.separators(ui),
+            Page::Accordion => self.accordion(ui),
+            Page::Breadcrumb => self.breadcrumb(ui),
+            Page::Collapsible => self.collapsible(ui),
+            Page::Pagination => self.pagination(ui),
+            Page::Spinner => self.spinner(ui),
             Page::Sidebar => self.sidebar_demo.show(ui),
             Page::Dialog => self.dialogs(ui),
             Page::Tooltip => self.tooltips(ui),
@@ -131,11 +143,44 @@ impl Gallery {
         });
     }
 
+    fn button_group(&mut self, ui: &mut Ui) {
+        example(ui, "Related actions", |ui| {
+            ButtonGroup::show(ui, |ui| {
+                ui.add(Button::new("Undo").variant(Variant::Outline));
+                ui.add(Button::new("Redo").variant(Variant::Outline));
+                ui.add(Button::new("Reset").variant(Variant::Outline));
+            });
+        });
+    }
+
+    fn toggle(&mut self, ui: &mut Ui) {
+        example(ui, "Formatting", |ui| {
+            ui.add(Toggle::new("Bold", &mut self.toggle_example));
+        });
+    }
+
+    fn toggle_group(&mut self, ui: &mut Ui) {
+        example(ui, "Text alignment", |ui| {
+            ui.add_space(4.0);
+            ToggleGroup::new(&mut self.toggle_group_example, &["Left", "Center", "Right"]).show(ui);
+        });
+    }
+
     fn inputs(&mut self, ui: &mut Ui) {
         example(ui, "Editable and disabled", |ui| {
             ui.add(Input::new("Display name", &mut self.input_example).placeholder("Ada Lovelace"));
             let mut disabled = "ada@example.com".to_owned();
             ui.add_enabled(false, Input::new("Account email", &mut disabled));
+        });
+    }
+
+    fn input_group(&mut self, ui: &mut Ui) {
+        example(ui, "URL with action", |ui| {
+            InputGroup::show(ui, |ui| {
+                ui.label("https://");
+                ui.add(Input::unlabelled(&mut self.input_example).placeholder("example.com"));
+                ui.add(Button::new("Copy").variant(Variant::Secondary));
+            });
         });
     }
 
@@ -324,6 +369,127 @@ impl Gallery {
                     &mut self.notifications,
                 ));
             }
+        });
+    }
+
+    fn separators(&self, ui: &mut Ui) {
+        example(ui, "Horizontal", |ui| {
+            ui.label("Account");
+            ui.add(Separator::horizontal());
+            ui.label("Billing");
+        });
+        example(ui, "Vertical", |ui| {
+            ui.horizontal(|ui| {
+                ui.label("Overview");
+                ui.add(Separator::vertical());
+                ui.label("Settings");
+                ui.add(Separator::vertical());
+                ui.label("Help");
+            });
+        });
+    }
+
+    fn kbd(&self, ui: &mut Ui) {
+        example(ui, "Keyboard shortcuts", |ui| {
+            ui.horizontal(|ui| {
+                ui.label("Open command menu");
+                ui.add(Kbd::new("⌘"));
+                ui.add(Kbd::new("K"));
+            });
+        });
+    }
+
+    fn collapsible(&mut self, ui: &mut Ui) {
+        example(ui, "Project details", |ui| {
+            Collapsible::new("project-details", "Project details").show(
+                ui,
+                &mut self.collapsible_example,
+                |ui| {
+                    ui.label("A shared workspace for your team.");
+                },
+            );
+        });
+    }
+
+    fn accordion(&mut self, ui: &mut Ui) {
+        example(ui, "Frequently asked questions", |ui| {
+            Accordion::new(
+                &mut self.accordion_example,
+                &[
+                    "Is there a free plan?",
+                    "Can I invite my team?",
+                    "Where is my data stored?",
+                ],
+            )
+            .show(ui, |ui, index| {
+                let answer = [
+                    "Yes. The free plan includes the core workspace features.",
+                    "Yes. Invite teammates from workspace settings.",
+                    "Your workspace data is stored securely in your selected region.",
+                ][index];
+                ui.label(answer);
+            });
+        });
+    }
+
+    fn breadcrumb(&mut self, ui: &mut Ui) {
+        const WORKSPACE: &[&str] = &["Home", "Components", "Breadcrumb"];
+        example(ui, "Workspace location", |ui| {
+            Breadcrumb::new(WORKSPACE).show(ui);
+        });
+        example(ui, "Custom separator", |ui| {
+            Breadcrumb::new(WORKSPACE).separator("·").show(ui);
+        });
+        example(ui, "Dropdown", |ui| {
+            Breadcrumb::new(WORKSPACE)
+                .default_open(true)
+                .dropdown(
+                    1,
+                    &["Documentation", "Themes", "GitHub"],
+                    &mut self.breadcrumb_dropdown,
+                )
+                .show(ui);
+        });
+        example(ui, "Collapsed", |ui| {
+            Breadcrumb::new(&[
+                "Acme",
+                "Engineering",
+                "Platform",
+                "Projects",
+                "Design system",
+            ])
+            .collapsed(true)
+            .show(ui);
+        });
+        example(ui, "Link navigation", |ui| {
+            if let Some(index) = Breadcrumb::new(WORKSPACE).show(ui) {
+                self.breadcrumb_target = Some(index);
+            }
+            if let Some(index) = self.breadcrumb_target {
+                ui.label(format!("Navigate to: {}", WORKSPACE[index]));
+            }
+        });
+        example(ui, "Right to left", |ui| {
+            Breadcrumb::new(&["الرئيسية", "المكونات", "مسار التنقل"])
+                .right_to_left(true)
+                .show(ui);
+        });
+    }
+
+    fn pagination(&mut self, ui: &mut Ui) {
+        example(ui, "Project pages", |ui| {
+            Pagination::new(&mut self.pagination_example, 8).show(ui);
+            ui.label(format!("Page {} of 8", self.pagination_example + 1));
+        });
+    }
+
+    fn spinner(&self, ui: &mut Ui) {
+        example(ui, "Loading", |ui| {
+            ui.horizontal(|ui| {
+                ui.add(Spinner::new());
+                ui.label("Loading projects…");
+                ui.add(Spinner::new().size(26.0));
+            });
         });
     }
 
